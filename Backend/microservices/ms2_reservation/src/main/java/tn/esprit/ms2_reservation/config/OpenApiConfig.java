@@ -1,14 +1,21 @@
 package tn.esprit.ms2_reservation.config;
 
+import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.servers.Server;
-
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tn.esprit.ms2_reservation.exception.GestionnaireExceptions;
 
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 public class OpenApiConfig {
@@ -31,5 +38,34 @@ public class OpenApiConfig {
                         new Server()
                                 .url("http://localhost:" + port)
                                 .description("Local")));
+    }
+    @Bean
+    public OpenApiCustomizer erreurCustomizer() {
+        return openApi -> {
+            Components components = openApi.getComponents() != null ? openApi.getComponents() : new Components();
+            openApi.setComponents(components);
+
+            Map<String, Schema> schemas = ModelConverters.getInstance().readAll(GestionnaireExceptions.Erreur.class);
+            schemas.forEach(components::addSchemas);
+
+            Content contenuErreur = new Content().addMediaType("application/json",
+                    new MediaType().schema(new Schema<>().$ref("#/components/schemas/Erreur")));
+
+            if (openApi.getPaths() == null) {
+                return;
+            }
+            openApi.getPaths().values().forEach(chemin ->
+                    chemin.readOperations().forEach(operation -> {
+                        if (operation.getResponses() == null) {
+                            return;
+                        }
+                        operation.getResponses().forEach((code, reponse) -> {
+                            boolean erreur = code.startsWith("4") || code.startsWith("5");
+                            if (erreur && reponse.getContent() == null) {
+                                reponse.setContent(contenuErreur);
+                            }
+                        });
+                    }));
+        };
     }
 }

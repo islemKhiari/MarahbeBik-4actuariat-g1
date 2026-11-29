@@ -82,6 +82,8 @@ public class ReservationService {
             throw new RequeteInvalideException("Capacité de la chambre dépassée : "
                     + request.voyageurs().size() + " voyageurs pour " + chambre.capacite() + " places");
         }
+        // Verrou par chambre : les réservations de cette chambre passent l'une après l'autre
+        blocService.verrouillerChambre(chambre.id());
         if (!blocService.estDisponible(chambre.id(), request.dateArrivee(), request.dateDepart())) {
             throw new RequeteInvalideException("La chambre n'est pas disponible sur cette période");
         }

@@ -1,5 +1,9 @@
 package tn.esprit.ms2_reservation.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,43 +21,92 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/reservations")
 @RequiredArgsConstructor
+@Tag(name = "Réservations",
+        description = "Gestion des réservations de chambres (création, annulation, fin de séjour)")
 public class ReservationController {
 
     private final ReservationService reservationService;
 
+    @Operation(summary = "Lister les réservations",
+            description = "Filtres optionnels : voyageur, hôte et statut (combinables)")
+    @ApiResponse(responseCode = "200",
+            description = "Liste des réservations récupérée")
+    @ApiResponse(responseCode = "400",
+            description = "Valeur de statut invalide (CONFIRMEE, ANNULEE ou TERMINEE)")
     @GetMapping
-    public List<ReservationResponse> lister(@RequestParam(required = false) String voyageurId,
-                                            @RequestParam(required = false) String hoteId,
-                                            @RequestParam(required = false) StatutReservation statut) {
+    public List<ReservationResponse> lister(
+            @Parameter(description = "Identifiant du voyageur (Keycloak)") @RequestParam(required = false) String voyageurId,
+            @Parameter(description = "Identifiant de l'hôte (Keycloak)") @RequestParam(required = false) String hoteId,
+            @Parameter(description = "Statut de la réservation") @RequestParam(required = false) StatutReservation statut) {
         return reservationService.lister(voyageurId, hoteId, statut);
     }
 
     // Sera aussi appelé par MS3 (OpenFeign) pour vérifier un séjour
+    @Operation(summary = "Afficher une réservation par ID",
+            description = "Appelé aussi par MS3 via OpenFeign pour vérifier un séjour")
+    @ApiResponse(responseCode = "200",
+            description = "Réservation trouvée")
+    @ApiResponse(responseCode = "404",
+            description = "Réservation introuvable")
     @GetMapping("/{id}")
-    public ReservationResponse trouver(@PathVariable Long id) {
+    public ReservationResponse trouver(
+            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id) {
         return reservationService.trouver(id);
     }
 
+    @Operation(summary = "Afficher le port de l'instance",
+            description = "Permet d'identifier l'instance sélectionnée par la Gateway (test du load balancing)")
+    @ApiResponse(responseCode = "200",
+            description = "Port de l'instance qui a répondu")
     @GetMapping("/port")
     public String getPort(HttpServletRequest request) {
         return "Réponse depuis Reservation - Port : "
                 + request.getLocalPort();
     }
 
+    @Operation(summary = "Créer une réservation",
+            description = "Vérifie auprès de MS1 la chambre, la capacité et le prix, contrôle la disponibilité, "
+                    + "calcule le prix total (nuits x (prix par nuit + suppléments)) puis bloque la chambre")
+    @ApiResponse(responseCode = "201",
+            description = "Réservation créée avec succès (statut CONFIRMEE)")
+    @ApiResponse(responseCode = "400",
+            description = "Données invalides, date passée, capacité dépassée, chambre indisponible ou politique d'annulation inactive")
+    @ApiResponse(responseCode = "404",
+            description = "Hébergement, chambre ou politique d'annulation introuvable")
+    @ApiResponse(responseCode = "503",
+            description = "Service hébergement (MS1) indisponible")
     @PostMapping
     public ResponseEntity<ReservationResponse> creer(@Valid @RequestBody ReservationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.creer(request));
     }
 
+    @Operation(summary = "Annuler une réservation",
+            description = "CONFIRMEE vers ANNULEE : calcule la pénalité selon la politique d'annulation et libère la chambre")
+    @ApiResponse(responseCode = "200",
+            description = "Réservation annulée avec succès")
+    @ApiResponse(responseCode = "400",
+            description = "Données invalides ou réservation déjà annulée ou terminée")
+    @ApiResponse(responseCode = "404",
+            description = "Réservation introuvable")
     @PostMapping("/{id}/annuler")
-    public ReservationResponse annuler(@PathVariable Long id,
-                                       @Valid @RequestBody ChangementStatutRequest request) {
+    public ReservationResponse annuler(
+            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id,
+            @Valid @RequestBody ChangementStatutRequest request) {
         return reservationService.annuler(id, request);
     }
 
+    @Operation(summary = "Terminer une réservation",
+            description = "CONFIRMEE vers TERMINEE : possible une fois le séjour commencé")
+    @ApiResponse(responseCode = "200",
+            description = "Réservation terminée avec succès")
+    @ApiResponse(responseCode = "400",
+            description = "Données invalides, séjour pas encore commencé ou réservation déjà annulée ou terminée")
+    @ApiResponse(responseCode = "404",
+            description = "Réservation introuvable")
     @PostMapping("/{id}/terminer")
-    public ReservationResponse terminer(@PathVariable Long id,
-                                        @Valid @RequestBody ChangementStatutRequest request) {
+    public ReservationResponse terminer(
+            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id,
+            @Valid @RequestBody ChangementStatutRequest request) {
         return reservationService.terminer(id, request);
     }
 }

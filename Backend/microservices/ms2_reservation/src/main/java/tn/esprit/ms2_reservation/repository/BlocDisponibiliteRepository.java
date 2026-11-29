@@ -25,4 +25,7 @@ public interface BlocDisponibiliteRepository extends JpaRepository<BlocDisponibi
     boolean existeChevauchement(@Param("chambreId") Long chambreId,
                                 @Param("debut") LocalDate debut,
                                 @Param("fin") LocalDate fin);
+
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(:chambreId) AS VARCHAR)", nativeQuery = true)
+    String verrouillerChambre(@Param("chambreId") Long chambreId);
 }
