@@ -4,14 +4,16 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.loadbalancer.annotation.LoadBalancerClient;
+import org.springframework.cloud.loadbalancer.annotation.LoadBalancerClients;
+import tn.esprit.avis.gateway.config.HebergementLoadBalancerConfig;
 import tn.esprit.avis.gateway.config.PrestationsLoadBalancerConfig;
 
 @SpringBootApplication
 @EnableDiscoveryClient
-@LoadBalancerClient(
-        name = "PRESTATIONS",
-        configuration = PrestationsLoadBalancerConfig.class
-)
+@LoadBalancerClients({
+        @LoadBalancerClient(name = "PRESTATIONS", configuration = PrestationsLoadBalancerConfig.class),
+        @LoadBalancerClient(name = "MS1-HEBERGEMENT", configuration = HebergementLoadBalancerConfig.class)
+})
 public class GatewayApplication {
 
     public static void main(String[] args) {
