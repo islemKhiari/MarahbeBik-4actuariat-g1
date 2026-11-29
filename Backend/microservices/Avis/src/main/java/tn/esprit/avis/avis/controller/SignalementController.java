@@ -1,5 +1,8 @@
 package tn.esprit.avis.avis.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,10 +18,13 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/avis/signalements")
 @RequiredArgsConstructor
+@Tag(name = "Signalements", description = "Gestion des signalements et de la modération des avis")
 public class SignalementController {
 
     private final ISignalementService signalementService;
 
+    @Operation(summary = "Signaler un avis")
+    @ApiResponse(responseCode = "201", description = "Signalement créé avec succès")
     @PostMapping("/avis/{avisId}")
     public ResponseEntity<SignalementResponseDTO> signalerAvis(
             @PathVariable Long avisId,
@@ -26,22 +32,30 @@ public class SignalementController {
         return ResponseEntity.status(HttpStatus.CREATED).body(signalementService.signalerAvis(avisId, dto));
     }
 
+    @Operation(summary = "Afficher tous les signalements")
+    @ApiResponse(responseCode = "200", description = "Liste des signalements récupérée")
     @GetMapping
     public ResponseEntity<List<SignalementResponseDTO>> getAllSignalements() {
         return ResponseEntity.ok(signalementService.getAllSignalements());
     }
 
+    @Operation(summary = "Afficher les signalements d'un avis")
+    @ApiResponse(responseCode = "200", description = "Liste des signalements de l'avis récupérée")
     @GetMapping("/avis/{avisId}")
     public ResponseEntity<List<SignalementResponseDTO>> getSignalementsParAvis(@PathVariable Long avisId) {
         return ResponseEntity.ok(signalementService.getSignalementsParAvis(avisId));
     }
 
+    @Operation(summary = "Afficher les signalements par statut")
+    @ApiResponse(responseCode = "200", description = "Liste des signalements filtrée par statut")
     @GetMapping("/statut")
     public ResponseEntity<List<SignalementResponseDTO>> getSignalementsParStatut(
             @RequestParam(defaultValue = "EN_ATTENTE") StatutSignalement statut) {
         return ResponseEntity.ok(signalementService.getSignalementsParStatut(statut));
     }
 
+    @Operation(summary = "Traiter un signalement")
+    @ApiResponse(responseCode = "200", description = "Signalement traité avec succès")
     @PatchMapping("/{signalementId}/traiter")
     public ResponseEntity<SignalementResponseDTO> traiterSignalement(
             @PathVariable Long signalementId,
@@ -49,6 +63,8 @@ public class SignalementController {
         return ResponseEntity.ok(signalementService.traiterSignalement(signalementId, statut));
     }
 
+    @Operation(summary = "Supprimer un signalement")
+    @ApiResponse(responseCode = "204", description = "Signalement supprimé avec succès")
     @DeleteMapping("/{signalementId}")
     public ResponseEntity<Void> supprimerSignalement(@PathVariable Long signalementId) {
         signalementService.supprimerSignalement(signalementId);
