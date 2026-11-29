@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // Ressource introuvable - 404
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(
             ResourceNotFoundException ex) {
@@ -25,6 +27,7 @@ public class GlobalExceptionHandler {
                 ex.getMessage());
     }
 
+    // Conflit - 409
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(
             ConflictException ex) {
@@ -35,6 +38,7 @@ public class GlobalExceptionHandler {
                 ex.getMessage());
     }
 
+    // Erreurs de validation - 400
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidation(
             MethodArgumentNotValidException ex) {
@@ -59,6 +63,7 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    // Corps JSON invalide - 400
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadable(
             HttpMessageNotReadableException ex) {
@@ -69,6 +74,7 @@ public class GlobalExceptionHandler {
                 "Request body is missing or is not valid JSON");
     }
 
+    // Type de parametre invalide - 400
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ProblemDetail handleTypeMismatch(
             MethodArgumentTypeMismatchException ex) {
@@ -81,6 +87,7 @@ public class GlobalExceptionHandler {
                         + ex.getValue());
     }
 
+    // Valeur invalide - 400
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(
             IllegalArgumentException ex) {
@@ -91,6 +98,16 @@ public class GlobalExceptionHandler {
                 ex.getMessage());
     }
 
+    // Gestion des erreurs HTTP des services
+    // Notamment 400 et 503
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(
+            ResponseStatusException ex) {
+
+        return ex.getBody();
+    }
+
+    // Construction d'une reponse d'erreur standardisee
     private ProblemDetail problem(
             HttpStatus status, String title, String detail) {
 

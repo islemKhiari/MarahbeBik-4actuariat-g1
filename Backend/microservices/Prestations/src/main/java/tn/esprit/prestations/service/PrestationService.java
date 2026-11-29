@@ -11,6 +11,11 @@ import tn.esprit.prestations.repository.ReservationPrestationRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -25,6 +30,9 @@ public class PrestationService {
 
     // Ajouter une prestation
     public PrestationDTO ajouterPrestation(PrestationDTO dto) {
+
+        // Verifier l'existence de la maison dans MS1
+        verifierMaison(dto.getHebergementId());
 
         Prestation prestation = prestationMapper.toEntity(dto);
         prestation.setId(null);
@@ -55,6 +63,10 @@ public class PrestationService {
             Long id, PrestationDTO dto) {
 
         Prestation prestation = getPrestation(id);
+
+        // Verifier l'existence de la maison dans MS1
+        verifierMaison(dto.getHebergementId());
+
         Prestation nouvelle = prestationMapper.toEntity(dto);
 
         prestation.setTitre(nouvelle.getTitre());
@@ -74,7 +86,9 @@ public class PrestationService {
 
         Prestation prestation = getPrestation(id);
 
+        // Empecher la suppression si des reservations existent
         if (reservationRepository.existsByPrestation_Id(id)) {
+
             throw new ConflictException(
                     "Impossible de supprimer une prestation "
                             + "ayant des reservations");
@@ -83,11 +97,49 @@ public class PrestationService {
         prestationRepository.delete(prestation);
     }
 
-    // Recuperer une prestation ou declencher une exception
+    // Recuperer une prestation
     private Prestation getPrestation(Long id) {
+
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    "Identifiant de prestation invalide");
+        }
 
         return prestationRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Prestation", id));
+                        new ResourceNotFoundException(
+                                "Prestation", id));
+    }
+
+    // Communication inter-microservices MS3 vers MS1
+    // Verification de la reference logique MaisonHote.id
+    private void verifierMaison(Long hebergementId) {
+
+        if (hebergementId == null || hebergementId <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Identifiant de maison invalide");
+        }
+
+        try {
+
+            RestClient.create()
+                    .get()
+                    .uri("http://localhost:8089/api/maisons/{id}",
+                            hebergementId)
+                    .retrieve()
+                    .toBodilessEntity();
+
+        } catch (HttpClientErrorException.NotFound e) {
+
+            throw new ResourceNotFoundException(
+                    "Maison", hebergementId);
+
+        } catch (RestClientException e) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Impossible de verifier la maison", e);
+        }
     }
 }

@@ -31,13 +31,17 @@ public class Prestation {
 
     private LocalDateTime date;
 
+    @Column(name = "capacite_max")
     private Integer capaciteMax;
 
+
+    @Column(name = "hebergement_id", nullable = false)
     private Long hebergementId;
 
     @Enumerated(EnumType.STRING)
     private CategoriePrestation categorie;
 
+    // Relation interne au MS3 (1 vers 0..*)
     @OneToMany(mappedBy = "prestation", fetch = FetchType.LAZY)
     private List<ReservationPrestation> reservations = new ArrayList<>();
 }

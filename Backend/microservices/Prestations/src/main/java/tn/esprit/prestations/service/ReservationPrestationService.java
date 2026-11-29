@@ -32,6 +32,9 @@ public class ReservationPrestationService {
 
         Prestation prestation = getPrestation(dto.getPrestationId());
 
+        // Verifier le nombre de places
+        verifierNombrePlaces(dto.getNombrePlaces(), prestation);
+
         ReservationPrestation reservation =
                 reservationMapper.toEntity(dto);
 
@@ -68,8 +71,13 @@ public class ReservationPrestationService {
         ReservationPrestation reservation = getReservation(id);
 
         Prestation anciennePrestation = reservation.getPrestation();
+
         Prestation nouvellePrestation =
                 getPrestation(dto.getPrestationId());
+
+        // Verifier le nombre de places
+        verifierNombrePlaces(
+                dto.getNombrePlaces(), nouvellePrestation);
 
         ReservationPrestation nouvelle =
                 reservationMapper.toEntity(dto);
@@ -84,7 +92,9 @@ public class ReservationPrestationService {
                 nouvellePrestation.getId())) {
 
             anciennePrestation.getReservations().remove(reservation);
+
             nouvellePrestation.getReservations().add(reservation);
+
             reservation.setPrestation(nouvellePrestation);
         }
 
@@ -107,22 +117,52 @@ public class ReservationPrestationService {
     // Recuperer une reservation
     private ReservationPrestation getReservation(Long id) {
 
+        if (id == null || id <= 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Identifiant de reservation invalide");
+        }
+
         return reservationRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Reservation", id));
+                        new ResourceNotFoundException(
+                                "Reservation", id));
     }
 
     // Recuperer une prestation
     private Prestation getPrestation(Long id) {
 
-        if (id == null) {
+        if (id == null || id <= 0) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "L'identifiant de la prestation est obligatoire");
+                    "Identifiant de prestation invalide");
         }
 
         return prestationRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Prestation", id));
+                        new ResourceNotFoundException(
+                                "Prestation", id));
+    }
+
+    // Verifier le nombre de places
+    private void verifierNombrePlaces(
+            Integer nombrePlaces, Prestation prestation) {
+
+        if (nombrePlaces == null || nombrePlaces <= 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Le nombre de places doit etre positif");
+        }
+
+        if (prestation.getCapaciteMax() != null
+                && nombrePlaces > prestation.getCapaciteMax()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La capacite maximale est depassee");
+        }
     }
 }
