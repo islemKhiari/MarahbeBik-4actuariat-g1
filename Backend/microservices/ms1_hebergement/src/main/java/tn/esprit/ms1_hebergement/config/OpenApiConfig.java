@@ -22,6 +22,12 @@ public class OpenApiConfig {
                         .description("REST API pour gérer les maisons d'hôtes, leurs chambres "
                                 + "(avec prix par nuit) et les équipements proposés.")
                         .contact(new Contact().name("islem khiari")))
-                .servers(List.of(new Server().url("http://localhost:" + port).description("Local")));
+                .servers(List.of(
+                        new Server()
+                                .url("http://localhost:8089")
+                                .description("API Gateway"),
+                        new Server()
+                                .url("http://localhost:" + port)
+                                .description("Local")));
     }
 }

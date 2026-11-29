@@ -1,0 +1,111 @@
+{
+  "info": {
+    "_postman_id": "fc1d815d-920d-4113-9e8a-74e7c0502726",
+    "name": "MarahbeBik",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58367693",
+    "_collection_link": "https://go.postman.co/collection/58367693-fc1d815d-920d-4113-9e8a-74e7c0502726?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "MS3 - Prestations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8089/api/prestations",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8089",
+          "path": [
+            "api",
+            "prestations"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "MS1 - Hebergement",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8089/api/maisons",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8089",
+          "path": [
+            "api",
+            "maisons"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "MS2 - Reservation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8089/api/reservations",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8089",
+          "path": [
+            "api",
+            "reservations"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "MS4 - Avis",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8089/api/avis",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8089",
+          "path": [
+            "api",
+            "avis"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "MS5 - Recommandation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:8089/api/recommandations",
+          "protocol": "http",
+          "host": [
+            "localhost"
+          ],
+          "port": "8089",
+          "path": [
+            "api",
+            "recommandations"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
