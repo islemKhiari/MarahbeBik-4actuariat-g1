@@ -1,3 +1,4 @@
+
 package tn.esprit.prestations.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
@@ -29,6 +30,9 @@ public class OpenApiConfig {
                         .contact(new Contact()
                                 .name("Equipe MarahbeBik")))
                 .servers(List.of(
+                        new Server()
+                                .url("http://localhost:8089")
+                                .description("API Gateway"),
                         new Server()
                                 .url("http://localhost:" + port)
                                 .description("Local")));
