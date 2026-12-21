@@ -176,8 +176,17 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+    <configuration name="Ms2ReservationApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
+      <module name="ms2_reservation" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="tn.esprit.ms2_reservation.Ms2ReservationApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
     <list>
       <item itemvalue="Application.AvisApplication" />
+      <item itemvalue="Spring Boot.Ms2ReservationApplication" />
       <item itemvalue="Spring Boot.GatewayApplication" />
       <item itemvalue="Spring Boot.GatewayyApplication" />
       <item itemvalue="Spring Boot.AvisApplication" />

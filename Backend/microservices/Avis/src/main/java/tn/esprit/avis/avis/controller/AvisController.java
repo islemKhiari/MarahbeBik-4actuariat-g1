@@ -112,4 +112,9 @@ public class AvisController {
     public ResponseEntity<AvisResponseDTO> repondreAvis(@PathVariable Long id, @Valid @RequestBody ReponseRequestDTO dto) {
         return ResponseEntity.ok(avisService.repondreAvis(id, dto));
     }
+
+    @GetMapping("/{id}/details")
+    public ResponseEntity<AvisDetailResponseDTO> getAvisWithDetails(@PathVariable Long id) {
+        return ResponseEntity.ok(avisService.getAvisWithDetails(id));
+    }
 }
