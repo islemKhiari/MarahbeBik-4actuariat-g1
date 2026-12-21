@@ -19,7 +19,11 @@ public class ReservationPrestation {
 
     // Reference logique vers le voyageur
     @Column(name = "voyageur_id", nullable = false)
-    private Long voyageurId;
+    private String voyageurId;
+
+    // Reference logique vers la reservation de sejour dans MS2
+    @Column(name = "reservation_sejour_id", nullable = false)
+    private Long reservationSejourId;
 
     @Column(name = "nombre_places", nullable = false)
     private Integer nombrePlaces;
