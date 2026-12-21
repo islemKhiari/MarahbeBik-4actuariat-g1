@@ -2,19 +2,19 @@ package tn.esprit.prestations.service;
 
 import tn.esprit.prestations.dto.ReservationPrestationDTO;
 import tn.esprit.prestations.dto.ReservationResponse;
+import tn.esprit.prestations.dto.ReservationPrestationDetailResponse;
 
 import tn.esprit.prestations.entity.Prestation;
 import tn.esprit.prestations.entity.ReservationPrestation;
 import tn.esprit.prestations.entity.StatutReservation;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Objects;
+
 import tn.esprit.prestations.event.ReservationAnnuleeEvent;
 import tn.esprit.prestations.exception.ConflictException;
 import tn.esprit.prestations.exception.ResourceNotFoundException;
 
 import tn.esprit.prestations.feignClient.ReservationClient;
 import tn.esprit.prestations.mapper.ReservationPrestationMapper;
+import tn.esprit.prestations.mapper.PrestationMapper;
 
 import tn.esprit.prestations.repository.PrestationRepository;
 import tn.esprit.prestations.repository.ReservationPrestationRepository;
@@ -22,8 +22,7 @@ import tn.esprit.prestations.repository.ReservationPrestationRepository;
 import feign.FeignException;
 import feign.RetryableException;
 import feign.codec.DecodeException;
-import tn.esprit.prestations.dto.ReservationPrestationDetailResponse;
-import tn.esprit.prestations.mapper.PrestationMapper;
+
 import lombok.AllArgsConstructor;
 
 import org.springframework.stereotype.Service;
@@ -32,7 +31,12 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -46,6 +50,7 @@ public class ReservationPrestationService {
     private final ReservationPrestationMapper reservationMapper;
     private final ReservationClient reservationClient;
     private final PrestationMapper prestationMapper;
+
     // =====================================================
     // Ajouter une reservation
     // =====================================================
@@ -55,25 +60,33 @@ public class ReservationPrestationService {
 
         verifierDonnees(dto);
 
+        // Vérifier l'identité du voyageur connecté
+        verifierVoyageur(dto.getVoyageurId());
+
+        // Toute nouvelle réservation doit être confirmée
+        if (!"CONFIRMEE".equals(dto.getStatut())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Une nouvelle reservation doit etre confirmee");
+        }
+
         ReservationPrestation reservation =
                 reservationMapper.toEntity(dto);
 
         Prestation prestation =
                 getPrestationForUpdate(dto.getPrestationId());
 
-        // Verification du sejour dans MS2
+        // Vérification du séjour dans MS2
         verifierSejour(dto, prestation);
 
-        if (reservation.getStatut() != StatutReservation.ANNULEE) {
+        verifierDoublon(dto, null);
 
-            verifierDoublon(dto, null);
-
-            verifierCapacite(
-                    dto.getNombrePlaces(),
-                    prestation,
-                    null
-            );
-        }
+        verifierCapacite(
+                dto.getNombrePlaces(),
+                prestation,
+                null
+        );
 
         reservation.setId(null);
         reservation.setPrestation(prestation);
@@ -91,6 +104,8 @@ public class ReservationPrestationService {
     @Transactional(readOnly = true)
     public List<ReservationPrestationDTO> afficherReservations() {
 
+        verifierAdmin();
+
         return reservationRepository.findAll()
                 .stream()
                 .map(reservationMapper::toDTO)
@@ -102,9 +117,14 @@ public class ReservationPrestationService {
     // =====================================================
 
     @Transactional(readOnly = true)
-    public ReservationPrestationDTO afficherReservationParId(Long id) {
+    public ReservationPrestationDTO afficherReservationParId(
+            Long id) {
 
-        return reservationMapper.toDTO(getReservation(id));
+        ReservationPrestation reservation = getReservation(id);
+
+        verifierAccesReservation(reservation);
+
+        return reservationMapper.toDTO(reservation);
     }
 
     // =====================================================
@@ -116,22 +136,68 @@ public class ReservationPrestationService {
 
         verifierDonnees(dto);
 
-        // Verrouiller la reservation
         ReservationPrestation reservation =
                 getReservationForUpdate(id);
+
+        // Contrôle de propriété
+        verifierAccesReservation(reservation);
+
+        // Interdire le changement d'identité
+        if (!Objects.equals(
+                reservation.getVoyageurId(),
+                dto.getVoyageurId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Le voyageur d'une reservation ne peut pas etre modifie");
+        }
+
+        // Règles applicables au voyageur
+        if (!estAdmin()) {
+
+            verifierVoyageur(dto.getVoyageurId());
+
+            if (reservation.getStatut()
+                    != StatutReservation.CONFIRMEE) {
+
+                throw new ConflictException(
+                        "Seule une reservation confirmee "
+                                + "peut etre modifiee");
+            }
+
+            if (!"CONFIRMEE".equals(dto.getStatut())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Utilisez l'endpoint d'annulation "
+                                + "pour annuler la reservation");
+            }
+
+            if (!Objects.equals(
+                    reservation.getReservationSejourId(),
+                    dto.getReservationSejourId())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Le sejour d'une reservation ne peut pas etre modifie");
+            }
+        }
 
         Prestation anciennePrestation =
                 reservation.getPrestation();
 
-        Long anciennePrestationId = anciennePrestation.getId();
-        Long nouvellePrestationId = dto.getPrestationId();
+        Long anciennePrestationId =
+                anciennePrestation.getId();
+
+        Long nouvellePrestationId =
+                dto.getPrestationId();
 
         Prestation nouvellePrestation;
 
         // Verrouiller les prestations dans un ordre stable
-        // pour limiter les risques d'interblocage
         if (Objects.equals(
-                anciennePrestationId, nouvellePrestationId)) {
+                anciennePrestationId,
+                nouvellePrestationId)) {
 
             nouvellePrestation =
                     getPrestationForUpdate(nouvellePrestationId);
@@ -155,12 +221,10 @@ public class ReservationPrestationService {
         ReservationPrestation nouvelle =
                 reservationMapper.toEntity(dto);
 
-        // Verification du sejour dans MS2
         verifierSejour(dto, nouvellePrestation);
 
         if (nouvelle.getStatut() != StatutReservation.ANNULEE) {
 
-            // Exclure la reservation en cours de modification
             verifierDoublon(dto, id);
 
             verifierCapacite(
@@ -175,7 +239,8 @@ public class ReservationPrestationService {
         reservation.setReservationSejourId(
                 nouvelle.getReservationSejourId());
 
-        reservation.setNombrePlaces(nouvelle.getNombrePlaces());
+        reservation.setNombrePlaces(
+                nouvelle.getNombrePlaces());
 
         reservation.setDateReservation(
                 nouvelle.getDateReservation());
@@ -187,9 +252,11 @@ public class ReservationPrestationService {
                 anciennePrestation.getId(),
                 nouvellePrestation.getId())) {
 
-            anciennePrestation.getReservations().remove(reservation);
+            anciennePrestation.getReservations()
+                    .remove(reservation);
 
-            nouvellePrestation.getReservations().add(reservation);
+            nouvellePrestation.getReservations()
+                    .add(reservation);
 
             reservation.setPrestation(nouvellePrestation);
         }
@@ -199,16 +266,19 @@ public class ReservationPrestationService {
     }
 
     // =====================================================
-    // Supprimer une reservation avec verrouillage
+    // Supprimer definitivement une reservation
     // =====================================================
 
     public void supprimerReservation(Long id) {
 
+        verifierAdmin();
+
         ReservationPrestation reservation =
                 getReservationForUpdate(id);
 
-        Prestation prestation = getPrestationForUpdate(
-                reservation.getPrestation().getId());
+        Prestation prestation =
+                getPrestationForUpdate(
+                        reservation.getPrestation().getId());
 
         prestation.getReservations().remove(reservation);
 
@@ -238,7 +308,8 @@ public class ReservationPrestationService {
     // Recuperer une reservation avec verrouillage
     // =====================================================
 
-    private ReservationPrestation getReservationForUpdate(Long id) {
+    private ReservationPrestation getReservationForUpdate(
+            Long id) {
 
         if (id == null || id <= 0) {
 
@@ -404,14 +475,14 @@ public class ReservationPrestationService {
         ReservationResponse sejour =
                 recupererSejour(dto.getReservationSejourId());
 
-        // R1 : Le sejour doit etre confirme
+        // R1 : Le séjour doit être confirmé
         if (!"CONFIRMEE".equals(sejour.statut())) {
 
             throw new ConflictException(
                     "La reservation de sejour doit etre confirmee");
         }
 
-        // R2 : Le voyageur doit correspondre au sejour
+        // R2 : Même voyageur
         if (!Objects.equals(
                 dto.getVoyageurId(),
                 sejour.identifiantVoyageur())) {
@@ -420,7 +491,7 @@ public class ReservationPrestationService {
                     "Le voyageur ne correspond pas au sejour");
         }
 
-        // R3 : La prestation doit appartenir au meme hebergement
+        // R3 : Même hébergement
         if (!Objects.equals(
                 prestation.getHebergementId(),
                 sejour.identifiantHebergement())) {
@@ -430,7 +501,7 @@ public class ReservationPrestationService {
                             + "a l'hebergement du sejour");
         }
 
-        // R4 : La prestation doit avoir lieu pendant le sejour
+        // R4 : Date comprise dans la période du séjour
         if (prestation.getDate() == null) {
 
             throw new ConflictException(
@@ -534,11 +605,19 @@ public class ReservationPrestationService {
                     "Capacite insuffisante. Places disponibles : "
                             + Math.max(0, placesDisponibles));
         }
-    }// Composition des donnees MS3 et MS2
+    }
+
+    // =====================================================
+    // Composition des donnees MS3 et MS2
+    // =====================================================
+
     @Transactional(readOnly = true)
-    public ReservationPrestationDetailResponse afficherDetail(Long id) {
+    public ReservationPrestationDetailResponse afficherDetail(
+            Long id) {
 
         ReservationPrestation reservation = getReservation(id);
+
+        verifierAccesReservation(reservation);
 
         ReservationResponse sejour =
                 recupererSejour(reservation.getReservationSejourId());
@@ -550,14 +629,22 @@ public class ReservationPrestationService {
         );
     }
 
+    // =====================================================
     // Filtrer les reservations par voyageur
+    // =====================================================
+
     @Transactional(readOnly = true)
     public List<ReservationPrestationDTO> afficherParVoyageur(
             String voyageurId) {
 
         if (voyageurId == null || voyageurId.isBlank()) {
+
             throw new IllegalArgumentException(
                     "Identifiant de voyageur invalide");
+        }
+
+        if (!estAdmin()) {
+            verifierVoyageur(voyageurId);
         }
 
         return reservationRepository
@@ -567,14 +654,26 @@ public class ReservationPrestationService {
                 .toList();
     }
 
+    // =====================================================
     // Filtrer les reservations par sejour
+    // =====================================================
+
     @Transactional(readOnly = true)
     public List<ReservationPrestationDTO> afficherParSejour(
             Long sejourId) {
 
         if (sejourId == null || sejourId <= 0) {
+
             throw new IllegalArgumentException(
                     "Identifiant de sejour invalide");
+        }
+
+        if (!estAdmin()) {
+
+            ReservationResponse sejour =
+                    recupererSejour(sejourId);
+
+            verifierVoyageur(sejour.identifiantVoyageur());
         }
 
         return reservationRepository
@@ -582,9 +681,135 @@ public class ReservationPrestationService {
                 .stream()
                 .map(reservationMapper::toDTO)
                 .toList();
-    }@Transactional
+    }
+
+    // =====================================================
+    // SECURITE KEYCLOAK - Verification du role ADMIN
+    // =====================================================
+
+    private boolean estAdmin() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        return authentication instanceof JwtAuthenticationToken
+                && authentication.getAuthorities()
+                .stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(
+                                authority.getAuthority()));
+    }
+
+    private void verifierAdmin() {
+
+        if (!estAdmin()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Acces reserve aux administrateurs");
+        }
+    }
+
+    // =====================================================
+    // SECURITE KEYCLOAK - Verification du voyageur
+    // =====================================================
+
+    private void verifierVoyageur(String voyageurId) {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        if (!(authentication instanceof JwtAuthenticationToken jwt)
+                || authentication.getAuthorities()
+                .stream()
+                .noneMatch(authority ->
+                        "ROLE_VOYAGEUR".equals(
+                                authority.getAuthority()))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Acces reserve aux voyageurs");
+        }
+
+        String username =
+                jwt.getToken()
+                        .getClaimAsString("preferred_username");
+
+        if (username == null
+                || voyageurId == null
+                || !username.equalsIgnoreCase(voyageurId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Cette reservation ne vous appartient pas");
+        }
+    }
+
+    // =====================================================
+    // SECURITE KEYCLOAK - Propriete de la reservation
+    // =====================================================
+
+    private void verifierAccesReservation(
+            ReservationPrestation reservation) {
+
+        if (!estAdmin()) {
+
+            verifierVoyageur(reservation.getVoyageurId());
+        }
+    }
+
+    // =====================================================
+    // Annulation manuelle par le voyageur ou ADMIN
+    // =====================================================
+
+    public ReservationPrestationDTO annulerReservation(
+            Long id) {
+
+        ReservationPrestation reservation =
+                getReservationForUpdate(id);
+
+        verifierAccesReservation(reservation);
+
+        // Annulation idempotente
+        if (reservation.getStatut()
+                == StatutReservation.ANNULEE) {
+
+            return reservationMapper.toDTO(reservation);
+        }
+
+        Prestation prestation =
+                getPrestationForUpdate(
+                        reservation.getPrestation().getId());
+
+        if (reservation.getStatut()
+                != StatutReservation.CONFIRMEE
+                || prestation.getDate() == null
+                || !prestation.getDate()
+                .isAfter(LocalDateTime.now())) {
+
+            throw new ConflictException(
+                    "Seule une reservation confirmee "
+                            + "pour une prestation future "
+                            + "peut etre annulee");
+        }
+
+        reservation.setStatut(StatutReservation.ANNULEE);
+
+        return reservationMapper.toDTO(
+                reservationRepository.save(reservation));
+    }
+
+    // =====================================================
+    // RABBITMQ - Annulation automatique des reservations
+    // =====================================================
+
+    @Transactional
     public int annulerReservationsParSejour(
             ReservationAnnuleeEvent event) {
+
+        // Aucun JWT requis pour le consommateur RabbitMQ
 
         List<ReservationPrestation> reservations =
                 reservationRepository.findByReservationSejourId(
@@ -594,24 +819,30 @@ public class ReservationPrestationService {
 
         for (ReservationPrestation reservation : reservations) {
 
-            if (reservation.getStatut() != StatutReservation.CONFIRMEE) {
+            if (reservation.getStatut()
+                    != StatutReservation.CONFIRMEE) {
+
                 continue;
             }
 
             if (!Objects.equals(
                     reservation.getVoyageurId(),
                     event.voyageurId())) {
+
                 continue;
             }
 
             if (!Objects.equals(
                     reservation.getPrestation().getHebergementId(),
                     event.hebergementId())) {
+
                 continue;
             }
 
-            if (!reservation.getPrestation().getDate()
+            if (reservation.getPrestation().getDate() == null
+                    || !reservation.getPrestation().getDate()
                     .isAfter(LocalDateTime.now())) {
+
                 continue;
             }
 
