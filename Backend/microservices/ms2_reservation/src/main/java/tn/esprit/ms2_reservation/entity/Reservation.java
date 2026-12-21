@@ -83,6 +83,12 @@ public class Reservation {
     // CONFIRMEE -> ANNULEE ; fige la date d'annulation et la pénalité au moment de l'appel
     public void annuler() {
         exigerConfirmee("annulée");
+        if (!LocalDate.now(ZoneOffset.UTC).isBefore(dateArrivee)) {
+            throw new RequeteInvalideException(
+                    "Une réservation ne peut plus être annulée à partir du jour d'arrivée"
+            );
+        }
+
         Instant maintenant = Instant.now();
         this.montantPenalite = calculerPenalite(maintenant);
         this.dateAnnulation = maintenant;

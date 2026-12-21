@@ -42,12 +42,40 @@ public class PolitiqueAnnulationService {
         return Mapper.toPolitiqueResponse(politiqueRepository.save(politique));
     }
 
-    public PolitiqueAnnulationResponse modifier(Long id, PolitiqueAnnulationRequest request) {
+    public PolitiqueAnnulationResponse modifier(
+            Long id,
+            PolitiqueAnnulationRequest request
+    ) {
         PolitiqueAnnulation politique = chercher(id);
-        if (!politique.getNom().equals(request.nom()) && politiqueRepository.existsByNom(request.nom())) {
-            throw new RequeteInvalideException("Cette politique existe déjà : " + request.nom());
+
+        if (!politique.getNom().equals(request.nom())
+                && politiqueRepository.existsByNom(request.nom())) {
+            throw new RequeteInvalideException(
+                    "Cette politique existe déjà : " + request.nom()
+            );
         }
+
+        boolean utilisee =
+                reservationRepository.existsByPolitiqueAnnulationIdentifiant(id);
+
+        if (utilisee) {
+            boolean conditionsModifiees =
+                    !politique.getDelaiGratuitHeures()
+                            .equals(request.delaiGratuitHeures())
+                            || !politique.getPourcentagePenalite()
+                            .equals(request.pourcentagePenalite());
+
+            if (conditionsModifiees) {
+                throw new RequeteInvalideException(
+                        "Impossible de modifier les conditions d'une politique "
+                                + "déjà utilisée par des réservations. "
+                                + "Créez une nouvelle politique."
+                );
+            }
+        }
+
         Mapper.updateEntity(politique, request);
+
         return Mapper.toPolitiqueResponse(politique);
     }
 

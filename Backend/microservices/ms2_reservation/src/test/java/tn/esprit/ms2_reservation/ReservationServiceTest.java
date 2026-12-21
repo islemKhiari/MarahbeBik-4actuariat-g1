@@ -33,11 +33,12 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verifyNoInteractions;
+import tn.esprit.ms2_reservation.service.ReservationEventPublisher;
 
 // Tests unitaires du service (MS1, base de données et autres services simulés avec Mockito)
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +49,7 @@ class ReservationServiceTest {
     @Mock PolitiqueAnnulationService politiqueService;
     @Mock BlocDisponibiliteService blocService;
     @Mock HebergementClient hebergementClient;
-
+    @Mock ReservationEventPublisher eventPublisher;
     @InjectMocks ReservationService service;
 
     private LocalDate arrivee;
@@ -166,7 +167,8 @@ class ReservationServiceTest {
     @Test
     void annulerLibereLaChambreEtAjouteUneLigneDHistorique() {
         Reservation reservation = reservationConfirmee(arrivee);
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.trouverParIdAvecVerrou(1L))
+                .thenReturn(Optional.of(reservation));
 
         ReservationResponse reponse = service.annuler(1L, new ChangementStatutRequest("user-123", "Imprévu"));
 
@@ -175,11 +177,36 @@ class ReservationServiceTest {
         assertEquals(0, reponse.montantPenalite().signum());   // arrivée dans 10 jours, délai gratuit de 48 h
         assertEquals(1, reponse.historique().size());
         verify(blocService).libererPourReservation(1L);
+        verify(eventPublisher).publierAnnulation(reservation);
+        verify(eventPublisher, never()).publierFinSejour(any());
+    }
+    @Test
+    void annulerLeJourDeLArriveeEstRefuse() {
+        LocalDate aujourdHui = LocalDate.now(ZoneOffset.UTC);
+
+        Reservation reservation = reservationConfirmee(aujourdHui);
+
+        when(reservationRepository.trouverParIdAvecVerrou(1L))
+                .thenReturn(Optional.of(reservation));
+
+        assertThrows(
+                RequeteInvalideException.class,
+                () -> service.annuler(
+                        1L,
+                        new ChangementStatutRequest("user-123", "Imprévu")
+                )
+        );
+        verifyNoInteractions(eventPublisher);
+
+        assertEquals(StatutReservation.CONFIRMEE, reservation.getStatut());
+
+        verify(blocService, never()).libererPourReservation(1L);
     }
 
     @Test
     void annulerUneReservationIntrouvableLeve404() {
-        when(reservationRepository.findById(42L)).thenReturn(Optional.empty());
+        when(reservationRepository.trouverParIdAvecVerrou(42L))
+                .thenReturn(Optional.empty());
 
         assertThrows(RessourceIntrouvableException.class,
                 () -> service.annuler(42L, new ChangementStatutRequest("user-123", null)));
@@ -188,12 +215,34 @@ class ReservationServiceTest {
     @Test
     void terminerAvantLeDebutDuSejourEstRefuse() {
         Reservation reservation = reservationConfirmee(arrivee);
-        when(reservationRepository.findById(1L)).thenReturn(Optional.of(reservation));
+        when(reservationRepository.trouverParIdAvecVerrou(1L))
+                .thenReturn(Optional.of(reservation));
 
         assertThrows(RequeteInvalideException.class,
                 () -> service.terminer(1L, new ChangementStatutRequest("user-123", null)));
+        verifyNoInteractions(eventPublisher);
         assertEquals(StatutReservation.CONFIRMEE, reservation.getStatut());
     }
+    @Test
+    void terminerPublieUnEvenementVersMs4() {
+        Reservation reservation = reservationConfirmee(
+                LocalDate.now(ZoneOffset.UTC).minusDays(1)
+        );
+
+        when(reservationRepository.trouverParIdAvecVerrou(1L))
+                .thenReturn(Optional.of(reservation));
+
+        ReservationResponse reponse = service.terminer(
+                1L,
+                new ChangementStatutRequest("user-123", "Séjour terminé")
+        );
+
+        assertEquals(StatutReservation.TERMINEE, reponse.statut());
+
+        verify(eventPublisher).publierFinSejour(reservation);
+        verify(eventPublisher, never()).publierAnnulation(any());
+    }
+
 
     private Reservation reservationConfirmee(LocalDate dateArrivee) {
         Reservation r = new Reservation();

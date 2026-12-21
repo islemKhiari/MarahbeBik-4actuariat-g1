@@ -1,9 +1,14 @@
 package tn.esprit.ms2_reservation.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import tn.esprit.ms2_reservation.entity.Reservation;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
@@ -14,4 +19,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findByIdentifiantChambre(Long identifiantChambre);
 
     boolean existsByPolitiqueAnnulationIdentifiant(Long politiqueId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Reservation r WHERE r.identifiant = :id")
+    Optional<Reservation> trouverParIdAvecVerrou(@Param("id") Long id);
 }

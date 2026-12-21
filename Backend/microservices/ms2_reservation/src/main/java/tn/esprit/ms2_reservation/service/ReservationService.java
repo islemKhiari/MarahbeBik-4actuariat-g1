@@ -37,6 +37,7 @@ public class ReservationService {
     private final PolitiqueAnnulationService politiqueService;
     private final BlocDisponibiliteService blocService;
     private final HebergementClient hebergementClient;
+    private final ReservationEventPublisher eventPublisher;
 
     // READ : toutes les réservations, ou filtrées (voyageur, hôte, statut)
     @Transactional(readOnly = true)
@@ -110,28 +111,36 @@ public class ReservationService {
 
     // CONFIRMEE -> ANNULEE : calcule la pénalité et libère la chambre
     public ReservationResponse annuler(Long id, ChangementStatutRequest request) {
-        Reservation reservation = chercher(id);
+        Reservation reservation = chercherAvecVerrou(id);
         StatutReservation ancien = reservation.getStatut();
         reservation.annuler();
         reservation.ajouterHistorique(ligneHistorique(ancien, reservation.getStatut(),
                 request.modifiePar(), request.motif()));
         blocService.libererPourReservation(id);
+        eventPublisher.publierAnnulation(reservation);
         return Mapper.toReservationResponse(reservation);
     }
 
     // CONFIRMEE -> TERMINEE
     public ReservationResponse terminer(Long id, ChangementStatutRequest request) {
-        Reservation reservation = chercher(id);
+        Reservation reservation = chercherAvecVerrou(id);
         StatutReservation ancien = reservation.getStatut();
         reservation.terminer();
         reservation.ajouterHistorique(ligneHistorique(ancien, reservation.getStatut(),
                 request.modifiePar(), request.motif()));
+        eventPublisher.publierFinSejour(reservation);
         return Mapper.toReservationResponse(reservation);
     }
-
     private Reservation chercher(Long id) {
         return reservationRepository.findById(id)
-                .orElseThrow(() -> new RessourceIntrouvableException("Réservation introuvable : " + id));
+                .orElseThrow(() ->
+                        new RessourceIntrouvableException("Réservation introuvable : " + id));
+    }
+
+    private Reservation chercherAvecVerrou(Long id) {
+        return reservationRepository.trouverParIdAvecVerrou(id)
+                .orElseThrow(() -> new RessourceIntrouvableException(
+                        "Réservation introuvable : " + id));
     }
 
     // Appel OpenFeign vers MS1
