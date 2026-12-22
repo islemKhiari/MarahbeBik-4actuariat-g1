@@ -16,6 +16,7 @@ import lombok.AllArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -40,6 +41,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Hebergement recupere avec succes"
     )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/hebergement/{id}")
     public MaisonResponse getHebergement(
             @PathVariable("id") Long id) {
@@ -53,6 +55,7 @@ public class PrestationController {
             responseCode = "201",
             description = "Prestation creee avec succes"
     )
+    @PreAuthorize("hasRole('HOTE')")
     @PostMapping
     public ResponseEntity<PrestationDTO> ajouter(
             @RequestBody PrestationDTO dto) {
@@ -67,6 +70,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Liste des prestations recuperee"
     )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping
     public ResponseEntity<List<PrestationDTO>> afficherToutes() {
 
@@ -80,6 +84,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Prestation trouvee"
     )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<PrestationDTO> afficherParId(
             @PathVariable("id") Long id) {
@@ -97,6 +102,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Port de l'instance retourne"
     )
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/port")
     public String getPort(HttpServletRequest request) {
 
@@ -104,7 +110,7 @@ public class PrestationController {
                 + request.getLocalPort();
     }
 
-    // BONUS : Round Robin MS3 vers MS1 via OpenFeign
+    // Round Robin MS3 vers MS1 via OpenFeign
     @Operation(
             summary = "Tester le Round Robin via OpenFeign",
             description = "Identifier l'instance MS1 selectionnee par le LoadBalancer"
@@ -113,6 +119,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Port de l'instance MS1 retourne"
     )
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/test-loadbalancer")
     public String testerLoadBalancer() {
 
@@ -125,6 +132,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Prestation modifiee avec succes"
     )
+    @PreAuthorize("hasRole('HOTE')")
     @PutMapping("/{id}")
     public ResponseEntity<PrestationDTO> modifier(
             @PathVariable("id") Long id,
@@ -140,6 +148,7 @@ public class PrestationController {
             responseCode = "204",
             description = "Prestation supprimee avec succes"
     )
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(
             @PathVariable("id") Long id) {
@@ -157,6 +166,7 @@ public class PrestationController {
             responseCode = "200",
             description = "Detail de la prestation et de son hebergement"
     )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/{id}/detail")
     public PrestationDetailResponse afficherDetail(
             @PathVariable("id") Long id) {
@@ -168,6 +178,7 @@ public class PrestationController {
     @Operation(
             summary = "Afficher les prestations d'un hebergement"
     )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/par-hebergement/{hebergementId}")
     public List<PrestationDTO> afficherParHebergement(
             @PathVariable("hebergementId") Long hebergementId) {

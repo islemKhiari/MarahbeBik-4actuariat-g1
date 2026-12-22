@@ -16,6 +16,7 @@ import tn.esprit.ms2_reservation.client.HebergementClient.EquipementDistant;
 import tn.esprit.ms2_reservation.client.HebergementClient.MaisonDistante;
 
 import tn.esprit.ms2_reservation.dto.ChangementStatutRequest;
+import tn.esprit.ms2_reservation.dto.ReservationCompletedEventDTO;
 import tn.esprit.ms2_reservation.dto.ReservationRequest;
 import tn.esprit.ms2_reservation.dto.ReservationResponse;
 
@@ -33,6 +34,7 @@ import tn.esprit.ms2_reservation.exception.ServiceIndisponibleException;
 
 import tn.esprit.ms2_reservation.mapper.Mapper;
 import tn.esprit.ms2_reservation.repository.ReservationRepository;
+import tn.esprit.ms2_reservation.producer.ReservationProducer;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -52,10 +54,13 @@ public class ReservationService {
     private final BlocDisponibiliteService blocService;
     private final HebergementClient hebergementClient;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
-    // Publication des evenements internes Spring
+    private final ReservationProducer reservationProducer;
     private final ApplicationEventPublisher eventPublisher;
 
-    // READ : toutes les reservations ou filtrees
+    // ==========================================
+    // LISTER LES RESERVATIONS
+    // ==========================================
+
     @Transactional(readOnly = true)
     public List<ReservationResponse> lister(
             String voyageurId,
@@ -106,6 +111,10 @@ public class ReservationService {
                 .toList();
     }
 
+    // ==========================================
+    // TROUVER UNE RESERVATION
+    // ==========================================
+
     @Transactional(readOnly = true)
     public ReservationResponse trouver(Long id, Authentication authentication) {
         Reservation reservation = chercher(id);
@@ -113,7 +122,11 @@ public class ReservationService {
         return Mapper.toReservationResponse(reservation);
     }
 
-    // CREATE : verifier MS1 et reserver la chambre
+    // ==========================================
+    // CREATION RESERVATION
+    // COMMUNICATION SYNCHRONE MS2 -> MS1
+    // ==========================================
+
     public ReservationResponse creer(
             ReservationRequest request,String voyageurConnecte) {
 
@@ -157,6 +170,7 @@ public class ReservationService {
         }
 
         // Verrou par chambre
+
         blocService.verrouillerChambre(chambre.id());
 
         if (!blocService.estDisponible(
@@ -225,9 +239,11 @@ public class ReservationService {
                         ));
     }
 
-    // CONFIRMEE -> ANNULEE
-    // Calcul de penalite, liberation de chambre
-    // et communication asynchrone avec MS3
+    // ==========================================
+    // ANNULATION RESERVATION
+    // COMMUNICATION ASYNCHRONE MS2 -> MS3
+    // ==========================================
+
     public ReservationResponse annuler(
             Long id,
             ChangementStatutRequest request,
@@ -242,8 +258,10 @@ public class ReservationService {
 
         StatutReservation ancien = reservation.getStatut();
 
+        // Annulation du sejour
         reservation.annuler();
 
+        // Historique
         reservation.ajouterHistorique(
                 ligneHistorique(
                         ancien,
@@ -251,8 +269,10 @@ public class ReservationService {
                         authentication.getName(),
                         request.motif()));
 
+        // Liberation de la chambre
         blocService.libererPourReservation(id);
 
+        // Evenement RabbitMQ vers MS3
         ReservationAnnuleeEvent event = new ReservationAnnuleeEvent(
                 UUID.randomUUID().toString(),
                 "SEJOUR_ANNULE",
@@ -266,7 +286,11 @@ public class ReservationService {
         return Mapper.toReservationResponse(reservation);
     }
 
-    // CONFIRMEE -> TERMINEE
+    // ==========================================
+    // TERMINER UNE RESERVATION
+    // COMMUNICATION ASYNCHRONE MS2 -> MS4
+    // ==========================================
+
     public ReservationResponse terminer(
             Long id,
             ChangementStatutRequest request,
@@ -292,6 +316,7 @@ public class ReservationService {
                         authentication.getName(),
                         request.motif()));
 
+        // Evenement RabbitMQ vers MS4 (sejour termine)
         SejourTermineEvent event = new SejourTermineEvent(
                 UUID.randomUUID().toString(),
                 "SEJOUR_TERMINE",
@@ -306,6 +331,10 @@ public class ReservationService {
         return Mapper.toReservationResponse(reservation);
     }
 
+    // ==========================================
+    // RECHERCHER UNE RESERVATION
+    // ==========================================
+
     private Reservation chercher(Long id) {
 
         return reservationRepository.findById(id)
@@ -314,7 +343,10 @@ public class ReservationService {
                                 "Reservation introuvable : " + id));
     }
 
-    // Communication synchrone OpenFeign vers MS1
+    // ==========================================
+    // COMMUNICATION SYNCHRONE OPENFEIGN MS1
+    // ==========================================
+
     private MaisonDistante chargerMaison(Long maisonId) {
 
         CircuitBreaker circuitBreaker =
@@ -349,7 +381,10 @@ public class ReservationService {
         }
     }
 
-    // Calcul du prix total
+    // ==========================================
+    // CALCUL DU PRIX TOTAL
+    // ==========================================
+
     private BigDecimal calculerPrixTotal(
             ChambreDistante chambre,
             LocalDate arrivee,
@@ -374,7 +409,10 @@ public class ReservationService {
                         java.math.RoundingMode.HALF_UP);
     }
 
-    // Historique des changements de statut
+    // ==========================================
+    // HISTORIQUE DES CHANGEMENTS DE STATUT
+    // ==========================================
+
     private HistoriqueStatut ligneHistorique(
             StatutReservation ancien,
             StatutReservation nouveau,

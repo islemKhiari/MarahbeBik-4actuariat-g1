@@ -16,4 +16,5 @@ public interface IAvisService {
     List<AvisResponseDTO> getAvisParProprietaire(String proprietaireId);
     AvisResponseDTO changerStatutAvis(Long avisId, StatutAvis nouveauStatut);
     AvisResponseDTO repondreAvis(Long avisId, ReponseRequestDTO dto);
+    AvisDetailResponseDTO getAvisWithDetails(Long id);
 }

@@ -2,16 +2,13 @@ package tn.esprit.prestations.service;
 
 import tn.esprit.prestations.dto.PrestationDTO;
 import tn.esprit.prestations.dto.MaisonResponse;
-
+import tn.esprit.prestations.dto.PrestationDetailResponse;
 import tn.esprit.prestations.entity.Prestation;
 import tn.esprit.prestations.entity.StatutReservation;
-
 import tn.esprit.prestations.exception.ConflictException;
 import tn.esprit.prestations.exception.ResourceNotFoundException;
-
 import tn.esprit.prestations.feignClient.HebergementClient;
 import tn.esprit.prestations.mapper.PrestationMapper;
-
 import tn.esprit.prestations.repository.PrestationRepository;
 import tn.esprit.prestations.repository.ReservationPrestationRepository;
 
@@ -21,6 +18,10 @@ import feign.codec.DecodeException;
 
 import lombok.AllArgsConstructor;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,7 +30,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Objects;
-import tn.esprit.prestations.dto.PrestationDetailResponse;
 
 @Service
 @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -39,8 +39,6 @@ public class PrestationService {
     private final PrestationRepository prestationRepository;
     private final ReservationPrestationRepository reservationRepository;
     private final PrestationMapper prestationMapper;
-
-    // Client OpenFeign pour communiquer avec MS1
     private final HebergementClient hebergementClient;
 
     // =====================================================
@@ -49,11 +47,12 @@ public class PrestationService {
 
     public PrestationDTO ajouterPrestation(PrestationDTO dto) {
 
-        // Verification locale de la capacite
         verifierCapaciteMax(dto.getCapaciteMax());
 
-        // Verifier l'existence de la maison dans MS1
-        verifierMaison(dto.getHebergementId());
+        MaisonResponse maison =
+                verifierMaison(dto.getHebergementId());
+
+        verifierProprietaire(maison);
 
         Prestation prestation = prestationMapper.toEntity(dto);
 
@@ -93,13 +92,14 @@ public class PrestationService {
     public PrestationDTO modifierPrestation(
             Long id, PrestationDTO dto) {
 
-        // Verifier la nouvelle capacite
         verifierCapaciteMax(dto.getCapaciteMax());
 
-        // Verrouiller la prestation
         Prestation prestation = getPrestationForUpdate(id);
 
-        // Calculer le nombre de places deja reservees
+        // Vérifier le propriétaire de la prestation actuelle
+        verifierProprietaire(
+                verifierMaison(prestation.getHebergementId()));
+
         Long placesReservees =
                 reservationRepository.sumPlacesReservees(
                         id,
@@ -110,7 +110,6 @@ public class PrestationService {
             placesReservees = 0L;
         }
 
-        // Empecher une reduction incoherente de la capacite
         if (dto.getCapaciteMax() < placesReservees) {
 
             throw new ConflictException(
@@ -119,10 +118,9 @@ public class PrestationService {
                             + placesReservees);
         }
 
-        // Proteger les reservations confirmees
+        // Protéger les réservations confirmées
         if (placesReservees > 0) {
 
-            // Empecher le changement d'hebergement
             if (!Objects.equals(
                     prestation.getHebergementId(),
                     dto.getHebergementId())) {
@@ -133,7 +131,6 @@ public class PrestationService {
                                 + "reservations confirmees");
             }
 
-            // Empecher le changement de date
             if (!Objects.equals(
                     prestation.getDate(),
                     dto.getDate())) {
@@ -145,23 +142,23 @@ public class PrestationService {
             }
         }
 
-        // Verifier l'existence de la maison dans MS1
-        verifierMaison(dto.getHebergementId());
+        // Vérifier également le nouvel hébergement
+        if (!Objects.equals(
+                prestation.getHebergementId(),
+                dto.getHebergementId())) {
+
+            verifierProprietaire(
+                    verifierMaison(dto.getHebergementId()));
+        }
 
         Prestation nouvelle = prestationMapper.toEntity(dto);
 
         prestation.setTitre(nouvelle.getTitre());
-
         prestation.setDescription(nouvelle.getDescription());
-
         prestation.setPrix(nouvelle.getPrix());
-
         prestation.setDate(nouvelle.getDate());
-
         prestation.setCapaciteMax(nouvelle.getCapaciteMax());
-
         prestation.setHebergementId(nouvelle.getHebergementId());
-
         prestation.setCategorie(nouvelle.getCategorie());
 
         return prestationMapper.toDTO(
@@ -176,7 +173,14 @@ public class PrestationService {
 
         Prestation prestation = getPrestationForUpdate(id);
 
-        // Empecher la suppression si des reservations existent
+        // ADMIN peut modérer toutes les prestations
+        // HOTE doit être propriétaire
+        if (!estAdmin()) {
+
+            verifierProprietaire(
+                    verifierMaison(prestation.getHebergementId()));
+        }
+
         if (reservationRepository.existsByPrestation_Id(id)) {
 
             throw new ConflictException(
@@ -237,12 +241,11 @@ public class PrestationService {
     }
 
     // =====================================================
-    // Communication synchrone MS3 vers MS1 avec OpenFeign
+    // Communication synchrone MS3 vers MS1
     // =====================================================
 
-    private void verifierMaison(Long hebergementId) {
+    private MaisonResponse verifierMaison(Long hebergementId) {
 
-        // Validation locale avant l'appel distant
         if (hebergementId == null || hebergementId <= 0) {
 
             throw new IllegalArgumentException(
@@ -254,7 +257,6 @@ public class PrestationService {
             MaisonResponse maison =
                     hebergementClient.findById(hebergementId);
 
-            // Verifier la validite de la reponse distante
             if (maison == null
                     || !hebergementId.equals(maison.id())) {
 
@@ -262,6 +264,8 @@ public class PrestationService {
                         HttpStatus.BAD_GATEWAY,
                         "Reponse invalide du microservice hebergement");
             }
+
+            return maison;
 
         } catch (FeignException.NotFound e) {
 
@@ -290,7 +294,11 @@ public class PrestationService {
                     e);
         }
     }
-    // Afficher une prestation avec les informations de MS1
+
+    // =====================================================
+    // Composition des données MS3 et MS1
+    // =====================================================
+
     @Transactional(readOnly = true)
     public PrestationDetailResponse afficherDetail(Long id) {
 
@@ -306,12 +314,16 @@ public class PrestationService {
         );
     }
 
-    // Filtrer les prestations par hebergement
+    // =====================================================
+    // Filtrer les prestations par hébergement
+    // =====================================================
+
     @Transactional(readOnly = true)
     public List<PrestationDTO> afficherParHebergement(
             Long hebergementId) {
 
         if (hebergementId == null || hebergementId <= 0) {
+
             throw new IllegalArgumentException(
                     "Identifiant de maison invalide");
         }
@@ -321,5 +333,60 @@ public class PrestationService {
                 .stream()
                 .map(prestationMapper::toDTO)
                 .toList();
+    }
+
+    // =====================================================
+    // SECURITE KEYCLOAK - Verification du role ADMIN
+    // =====================================================
+
+    private boolean estAdmin() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        return authentication instanceof JwtAuthenticationToken
+                && authentication.getAuthorities()
+                .stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(
+                                authority.getAuthority()));
+    }
+
+    // =====================================================
+    // SECURITE KEYCLOAK - Verification du proprietaire
+    // =====================================================
+
+    private void verifierProprietaire(MaisonResponse maison) {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        if (!(authentication instanceof JwtAuthenticationToken jwt)
+                || authentication.getAuthorities()
+                .stream()
+                .noneMatch(authority ->
+                        "ROLE_HOTE".equals(
+                                authority.getAuthority()))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Acces reserve aux hotes");
+        }
+
+        String username =
+                jwt.getToken()
+                        .getClaimAsString("preferred_username");
+
+        if (username == null
+                || maison.proprietaireId() == null
+                || !username.equalsIgnoreCase(
+                maison.proprietaireId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Cet hebergement ne vous appartient pas");
+        }
     }
 }

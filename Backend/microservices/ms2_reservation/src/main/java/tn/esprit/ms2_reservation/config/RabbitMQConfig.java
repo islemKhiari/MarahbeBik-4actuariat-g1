@@ -2,11 +2,36 @@
 package tn.esprit.ms2_reservation.config;
 
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitMQConfig {
+
+    // ==========================================
+    // CONFIGURATION RABBITMQ
+    // ==========================================
+
+    @Value("${spring.rabbitmq.host:localhost}")
+    private String host;
+
+    @Value("${spring.rabbitmq.port:5672}")
+    private int port;
+
+    @Value("${spring.rabbitmq.username:guest}")
+    private String username;
+
+    @Value("${spring.rabbitmq.password:guest}")
+    private String password;
+
+    // ==========================================
+    // CONSTANTES
+    // ==========================================
 
     public static final String EXCHANGE = "marhbabiik.events";
 
@@ -22,13 +47,34 @@ public class RabbitMQConfig {
     public static final String DLQ_ROUTING_KEY = "sejour.annule.failed";
 
     public static final String TERMINE_DLQ = "sejour.termine.dlq";
-    public static final String TERMINE_DLQ_ROUTING_KEY =
-            "sejour.termine.failed";
+    public static final String TERMINE_DLQ_ROUTING_KEY = "sejour.termine.failed";
+
+    // ==========================================
+    // CONNECTION FACTORY
+    // ==========================================
+
+    @Bean
+    public ConnectionFactory connectionFactory() {
+        CachingConnectionFactory factory = new CachingConnectionFactory(host, port);
+        factory.setUsername(username);
+        factory.setPassword(password);
+        factory.setPublisherConfirmType(CachingConnectionFactory.ConfirmType.CORRELATED);
+        factory.setPublisherReturns(true);
+        return factory;
+    }
+
+    // ==========================================
+    // EXCHANGE PRINCIPAL
+    // ==========================================
 
     @Bean
     public TopicExchange reservationExchange() {
         return new TopicExchange(EXCHANGE, true, false);
     }
+
+    // ==========================================
+    // QUEUE ANNULATION
+    // ==========================================
 
     @Bean
     public Queue reservationAnnuleeQueue() {
@@ -44,6 +90,29 @@ public class RabbitMQConfig {
                 .to(reservationExchange())
                 .with(ROUTING_KEY);
     }
+
+    // ==========================================
+    // QUEUE SEJOUR TERMINE (MS2 -> MS4)
+    // ==========================================
+
+    @Bean
+    public Queue sejourTermineQueue() {
+        return QueueBuilder.durable(TERMINE_QUEUE)
+                .deadLetterExchange(DLX)
+                .deadLetterRoutingKey(TERMINE_DLQ_ROUTING_KEY)
+                .build();
+    }
+
+    @Bean
+    public Binding sejourTermineBinding() {
+        return BindingBuilder.bind(sejourTermineQueue())
+                .to(reservationExchange())
+                .with(ROUTING_KEY_TERMINE);
+    }
+
+    // ==========================================
+    // DEAD LETTER EXCHANGE
+    // ==========================================
 
     @Bean
     public DirectExchange deadLetterExchange() {
@@ -62,26 +131,9 @@ public class RabbitMQConfig {
                 .with(DLQ_ROUTING_KEY);
     }
 
-    // Queue principale : séjour terminé
-    @Bean
-    public Queue sejourTermineQueue() {
-        return QueueBuilder.durable(TERMINE_QUEUE)
-                .deadLetterExchange(DLX)
-                .deadLetterRoutingKey(TERMINE_DLQ_ROUTING_KEY)
-                .build();
-    }
-
-    // Dead Letter Queue : séjour terminé
     @Bean
     public Queue sejourTermineDlq() {
         return QueueBuilder.durable(TERMINE_DLQ).build();
-    }
-
-    @Bean
-    public Binding sejourTermineBinding() {
-        return BindingBuilder.bind(sejourTermineQueue())
-                .to(reservationExchange())
-                .with(ROUTING_KEY_TERMINE);
     }
 
     @Bean
@@ -89,5 +141,19 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(sejourTermineDlq())
                 .to(deadLetterExchange())
                 .with(TERMINE_DLQ_ROUTING_KEY);
+    }
+
+    // ==========================================
+    // RABBIT TEMPLATE
+    // ==========================================
+
+    @Bean
+    public RabbitTemplate rabbitTemplate(
+            ConnectionFactory connectionFactory,
+            MessageConverter jsonMessageConverter) {
+        RabbitTemplate template = new RabbitTemplate(connectionFactory);
+        template.setMessageConverter(jsonMessageConverter);
+        template.setMandatory(true);
+        return template;
     }
 }

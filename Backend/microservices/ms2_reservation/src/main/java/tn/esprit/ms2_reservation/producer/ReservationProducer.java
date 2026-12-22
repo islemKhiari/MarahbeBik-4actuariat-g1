@@ -7,22 +7,56 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-
-import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import tn.esprit.ms2_reservation.config.RabbitMQConfig;
+import tn.esprit.ms2_reservation.dto.ReservationCompletedEventDTO;
 import tn.esprit.ms2_reservation.event.ReservationAnnuleeEvent;
 
 import java.util.concurrent.TimeUnit;
 
-@Slf4j
-@Component
+@Service
 @RequiredArgsConstructor
+@Slf4j
 public class ReservationProducer {
 
     private final RabbitTemplate rabbitTemplate;
+
+    // ==========================================
+    // CONFIGURATION MS2 -> MS4
+    // ==========================================
+
+    @Value("${rabbitmq.exchange.reservation}")
+    private String exchangeName;
+
+    @Value("${rabbitmq.routing-key.reservation.completed}")
+    private String routingKey;
+
+    // ==========================================
+    // MS2 -> MS4 : SEJOUR TERMINE
+    // ==========================================
+
+    public void sendReservationCompleted(
+            ReservationCompletedEventDTO event) {
+
+        log.info(
+                "Publication de ReservationCompleted pour reservationId={}",
+                event.getReservationId()
+        );
+
+        rabbitTemplate.convertAndSend(
+                exchangeName,
+                routingKey,
+                event
+        );
+    }
+
+    // ==========================================
+    // MS2 -> MS3 : ANNULATION DU SEJOUR
+    // ==========================================
 
     @TransactionalEventListener(
             phase = TransactionPhase.AFTER_COMMIT
@@ -43,7 +77,8 @@ public class ReservationProducer {
 
                         message.getMessageProperties()
                                 .setDeliveryMode(
-                                        MessageDeliveryMode.PERSISTENT);
+                                        MessageDeliveryMode.PERSISTENT
+                                );
 
                         message.getMessageProperties()
                                 .setMessageId(event.eventId());
@@ -55,7 +90,7 @@ public class ReservationProducer {
 
             log.info(
                     "Evenement d'annulation envoye : {}",
-                    event
+                    event.eventId()
             );
 
             correlationData.getFuture()
