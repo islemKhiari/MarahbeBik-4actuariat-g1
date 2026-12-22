@@ -20,11 +20,8 @@ public class ReservationConsumer {
     @RabbitListener(queues = RabbitMQConfig.QUEUE)
     public void recevoirAnnulation(
             ReservationAnnuleeEvent event) {
-
-        log.info("Evenement RabbitMQ recu : {}", event);
-
         if (event == null
-                || event.eventId() == null
+                || event.eventId() == null || event.eventId().isBlank()
                 || event.reservationSejourId() == null
                 || event.reservationSejourId() <= 0
                 || event.hebergementId() == null

@@ -39,10 +39,9 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleConflict(
             ConflictException ex) {
 
-        return problem(
-                HttpStatus.CONFLICT,
-                "Conflict",
-                ex.getMessage());
+        ProblemDetail pd = problem(HttpStatus.CONFLICT, "Conflit", ex.getMessage());
+        pd.setProperty("motif", ex.getMessage());
+        return pd;
     }
 
     // Erreurs de validation - 400

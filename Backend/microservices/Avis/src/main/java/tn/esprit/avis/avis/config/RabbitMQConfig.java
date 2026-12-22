@@ -13,6 +13,12 @@ public class RabbitMQConfig {
     public static final String DLX = "marhbabiik.dlx";
     public static final String SEJOUR_TERMINE_DLQ = "sejour.termine.dlq";
     public static final String SEJOUR_TERMINE_DLQ_ROUTING_KEY = "sejour.termine.failed";
+    public static final String RESERVATION_COMPLETED_QUEUE = "reservation.completed.queue";
+
+    @Bean
+    public Queue reservationCompletedQueue() {
+        return QueueBuilder.durable(RESERVATION_COMPLETED_QUEUE).build();
+    }
 
     @Bean
     public TopicExchange reservationExchange() {

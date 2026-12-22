@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.stream.Stream;
 
 @Entity
 @Table(name = "prestations")
@@ -30,6 +33,18 @@ public class Prestation {
     private BigDecimal prix;
 
     private LocalDateTime date;
+
+    // Une valeur nulle désigne une offre antérieure à l'ajout de ce champ.
+    private Boolean active;
+
+    @ElementCollection
+    @CollectionTable(name = "prestations_horaires", joinColumns = @JoinColumn(name = "prestation_id"))
+    @Column(name = "debut", nullable = false)
+    private Set<LocalDateTime> autresHoraires = new HashSet<>();
+
+    public List<LocalDateTime> horaires() {
+        return Stream.concat(Stream.ofNullable(date), autresHoraires.stream()).distinct().sorted().toList();
+    }
 
     @Column(name = "capacite_max")
     private Integer capaciteMax;

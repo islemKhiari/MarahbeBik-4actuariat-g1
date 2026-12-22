@@ -1,13 +1,13 @@
 package tn.esprit.prestations.dto;
 
 import lombok.*;
+import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class ReservationPrestationDTO {
 
     private Long id;
@@ -23,4 +23,17 @@ public class ReservationPrestationDTO {
     private String statut;
 
     private Long prestationId;
+    private String titre;
+    private Long hebergementId;
+    private LocalDateTime creneau;
+    private BigDecimal prixUnitaire;
+    private BigDecimal prixTotal;
+    private String nomVoyageur;
+    private java.util.List<String> participants;
+    private BigDecimal tarifModification;
+    private boolean modifiable;
+    private boolean annulable;
+    private boolean terminee;
+    private Integer maximumPlaces;
+    private LocalDateTime limiteAnnulation;
 }

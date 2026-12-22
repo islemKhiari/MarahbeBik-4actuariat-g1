@@ -4,7 +4,10 @@ import tn.esprit.prestations.dto.PrestationDTO;
 import tn.esprit.prestations.dto.MaisonResponse;
 import tn.esprit.prestations.dto.PrestationDetailResponse;
 import tn.esprit.prestations.entity.Prestation;
-import tn.esprit.prestations.entity.StatutReservation;
+import tn.esprit.prestations.dto.OffreHote;
+import tn.esprit.prestations.mapper.ReservationPrestationMapper;
+import java.time.LocalDateTime;
+import java.util.HashSet;
 import tn.esprit.prestations.exception.ConflictException;
 import tn.esprit.prestations.exception.ResourceNotFoundException;
 import tn.esprit.prestations.feignClient.HebergementClient;
@@ -40,134 +43,114 @@ public class PrestationService {
     private final ReservationPrestationRepository reservationRepository;
     private final PrestationMapper prestationMapper;
     private final HebergementClient hebergementClient;
+    private final ReglesPrestation regles;
+    private final ReservationPrestationMapper reservationMapper;
 
     // =====================================================
-    // Ajouter une prestation
+    // Validation commune à la création et à la modification
     // =====================================================
 
-    public PrestationDTO ajouterPrestation(PrestationDTO dto) {
-
+    private Prestation valider(PrestationDTO dto, Prestation ancienne) {
         verifierCapaciteMax(dto.getCapaciteMax());
-
-        MaisonResponse maison =
-                verifierMaison(dto.getHebergementId());
-
-        verifierProprietaire(maison);
-
-        Prestation prestation = prestationMapper.toEntity(dto);
-
-        prestation.setId(null);
-
-        return prestationMapper.toDTO(
-                prestationRepository.save(prestation));
+        if (dto.getTitre() == null || dto.getTitre().isBlank() || dto.getTitre().length() > 255
+                || dto.getDescription() != null && dto.getDescription().length() > 1000
+                || dto.getCategorie() == null || dto.getPrix() == null || dto.getPrix().signum() < 0
+                || dto.getPrix().stripTrailingZeros().scale() > 2 || dto.getPrix().compareTo(new java.math.BigDecimal("1E17")) >= 0
+                || dto.getDate() == null) {
+            throw new IllegalArgumentException("Vérifiez le titre, la catégorie, les horaires et le tarif.");
+        }
+        if (ancienne != null && dto.getAutresHoraires() == null)
+            dto.setAutresHoraires(List.copyOf(ancienne.getAutresHoraires()));
+        var horaires = new HashSet<LocalDateTime>();
+        horaires.add(dto.getDate());
+        if (dto.getAutresHoraires() != null) {
+            for (var date : dto.getAutresHoraires()) {
+                if (date == null || !horaires.add(date))
+                    throw new ConflictException("Chaque créneau doit avoir une date et une heure différentes.");
+            }
+        }
+        var precedents = ancienne == null ? List.<LocalDateTime>of() : ancienne.horaires();
+        for (var date : horaires) {
+            if (!precedents.contains(date) && (!regles.futur(date) || date.getSecond() != 0 || date.getNano() != 0))
+                throw new ConflictException("Choisissez un horaire à venir, à la minute près.");
+        }
+        if (ancienne != null && dto.getActive() == null) dto.setActive(regles.active(ancienne));
+        return prestationMapper.toEntity(dto);
     }
 
-    // =====================================================
-    // Afficher toutes les prestations
-    // =====================================================
+    public PrestationDTO ajouterPrestation(PrestationDTO dto) {
+        var prestation = valider(dto, null);
+        verifierProprietaire(verifierMaison(dto.getHebergementId()));
+        return prestationMapper.toDTO(prestationRepository.save(prestation));
+    }
 
     @Transactional(readOnly = true)
     public List<PrestationDTO> afficherPrestations() {
-
-        return prestationRepository.findAll()
-                .stream()
-                .map(prestationMapper::toDTO)
-                .toList();
+        return catalogue(prestationRepository.findAll());
     }
 
-    // =====================================================
-    // Afficher une prestation par ID
-    // =====================================================
+    private List<PrestationDTO> catalogue(List<Prestation> offres) {
+        return offres.stream().filter(regles::active)
+                .filter(p -> p.getPrix() != null && p.getPrix().signum() >= 0)
+                .filter(p -> p.horaires().stream().anyMatch(regles::futur))
+                .map(prestationMapper::toDTO).toList();
+    }
 
     @Transactional(readOnly = true)
     public PrestationDTO afficherPrestationParId(Long id) {
-
         return prestationMapper.toDTO(getPrestation(id));
     }
 
-    // =====================================================
-    // Modifier une prestation avec verrouillage
-    // =====================================================
-
-    public PrestationDTO modifierPrestation(
-            Long id, PrestationDTO dto) {
-
-        verifierCapaciteMax(dto.getCapaciteMax());
-
-        Prestation prestation = getPrestationForUpdate(id);
-
-        // Vérifier le propriétaire de la prestation actuelle
-        verifierProprietaire(
-                verifierMaison(prestation.getHebergementId()));
-
-        Long placesReservees =
-                reservationRepository.sumPlacesReservees(
-                        id,
-                        StatutReservation.ANNULEE
-                );
-
-        if (placesReservees == null) {
-            placesReservees = 0L;
-        }
-
-        if (dto.getCapaciteMax() < placesReservees) {
-
-            throw new ConflictException(
-                    "Impossible de reduire la capacite. "
-                            + "Nombre de places deja reservees : "
-                            + placesReservees);
-        }
-
-        // Protéger les réservations confirmées
-        if (placesReservees > 0) {
-
-            if (!Objects.equals(
-                    prestation.getHebergementId(),
-                    dto.getHebergementId())) {
-
-                throw new ConflictException(
-                        "Impossible de modifier l'hebergement "
-                                + "d'une prestation ayant des "
-                                + "reservations confirmees");
-            }
-
-            if (!Objects.equals(
-                    prestation.getDate(),
-                    dto.getDate())) {
-
-                throw new ConflictException(
-                        "Impossible de modifier la date "
-                                + "d'une prestation ayant des "
-                                + "reservations confirmees");
-            }
-        }
-
-        // Vérifier également le nouvel hébergement
-        if (!Objects.equals(
-                prestation.getHebergementId(),
-                dto.getHebergementId())) {
-
-            verifierProprietaire(
-                    verifierMaison(dto.getHebergementId()));
-        }
-
-        Prestation nouvelle = prestationMapper.toEntity(dto);
-
-        prestation.setTitre(nouvelle.getTitre());
-        prestation.setDescription(nouvelle.getDescription());
-        prestation.setPrix(nouvelle.getPrix());
-        prestation.setDate(nouvelle.getDate());
-        prestation.setCapaciteMax(nouvelle.getCapaciteMax());
-        prestation.setHebergementId(nouvelle.getHebergementId());
-        prestation.setCategorie(nouvelle.getCategorie());
-
-        return prestationMapper.toDTO(
-                prestationRepository.save(prestation));
+    @Transactional(readOnly = true)
+    public List<OffreHote> tableauHote(Long maisonId) {
+        verifierProprietaire(verifierMaison(maisonId));
+        return prestationRepository.findByHebergementId(maisonId).stream()
+                .map(p -> new OffreHote(prestationMapper.toDTO(p), p.getReservations().stream()
+                        .map(reservationMapper::inscription).toList())).toList();
     }
 
-    // =====================================================
-    // Supprimer une prestation avec verrouillage
-    // =====================================================
+    public PrestationDTO activer(Long id, boolean active) {
+        var p = getPrestationForUpdate(id);
+        verifierProprietaire(verifierMaison(p.getHebergementId()));
+        if (active && (p.getPrix() == null || p.getPrix().signum() < 0 ||
+                p.horaires().stream().noneMatch(regles::futur)))
+            throw new ConflictException("Vérifiez le tarif et ajoutez un horaire à venir avant de publier.");
+        p.setActive(active);
+        return prestationMapper.toDTO(p);
+    }
+
+    public PrestationDTO modifierPrestation(Long id, PrestationDTO dto) {
+        var p = getPrestationForUpdate(id);
+        verifierProprietaire(verifierMaison(p.getHebergementId()));
+        var nouvelle = valider(dto, p);
+        if (!Objects.equals(p.getHebergementId(), dto.getHebergementId())) {
+            if (!p.getReservations().isEmpty())
+                throw new ConflictException("Une activité déjà réservée doit rester dans sa maison d’origine.");
+            verifierProprietaire(verifierMaison(dto.getHebergementId()));
+        }
+        var nouveauxHoraires = new HashSet<>(nouvelle.horaires());
+        for (var r : p.getReservations()) {
+            if (!nouveauxHoraires.contains(r.debut()) ||
+                    r.getCreneau() == null && !Objects.equals(p.getDate(), nouvelle.getDate()))
+                throw new ConflictException("Conservez les horaires associés à des réservations, même annulées.");
+        }
+        for (var horaire : p.horaires()) {
+            if (p.getCapaciteMax() != null &&
+                    dto.getCapaciteMax() < regles.reservees(p, horaire, null))
+                throw new ConflictException("La capacité est inférieure au nombre de places déjà réservées.");
+        }
+        p.setTitre(nouvelle.getTitre());
+        p.setDescription(nouvelle.getDescription());
+        p.setPrix(nouvelle.getPrix());
+        p.setDate(nouvelle.getDate());
+        p.getAutresHoraires().clear();
+        p.getAutresHoraires().addAll(nouvelle.getAutresHoraires());
+        p.setActive(nouvelle.getActive());
+        p.setCapaciteMax(nouvelle.getCapaciteMax());
+        p.setHebergementId(nouvelle.getHebergementId());
+        p.setCategorie(nouvelle.getCategorie());
+        return prestationMapper.toDTO(p);
+    }
 
     public void supprimerPrestation(Long id) {
 
@@ -184,8 +167,7 @@ public class PrestationService {
         if (reservationRepository.existsByPrestation_Id(id)) {
 
             throw new ConflictException(
-                    "Impossible de supprimer une prestation "
-                            + "ayant des reservations");
+                    "Cette prestation a déjà été réservée. Vous pouvez la suspendre.");
         }
 
         prestationRepository.delete(prestation);
@@ -328,11 +310,7 @@ public class PrestationService {
                     "Identifiant de maison invalide");
         }
 
-        return prestationRepository
-                .findByHebergementId(hebergementId)
-                .stream()
-                .map(prestationMapper::toDTO)
-                .toList();
+        return catalogue(prestationRepository.findByHebergementId(hebergementId));
     }
 
     // =====================================================

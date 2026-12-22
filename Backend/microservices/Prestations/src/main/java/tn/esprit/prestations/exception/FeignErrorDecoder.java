@@ -18,6 +18,9 @@ public class FeignErrorDecoder implements ErrorDecoder {
                     HttpStatus.BAD_REQUEST,
                     "Requete distante invalide");
 
+            case 401, 403 -> new RemoteClientException(
+                    HttpStatus.FORBIDDEN, "Vous ne pouvez pas consulter cette réservation.");
+
             case 404 -> new RemoteClientException(
                     HttpStatus.NOT_FOUND,
                     "Ressource distante introuvable");

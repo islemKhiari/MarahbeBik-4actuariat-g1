@@ -44,7 +44,7 @@ public class SejourTermineConsumer {
             
         } catch (Exception e) {
             log.error("Erreur lors du traitement de l'événement séjour terminé", e);
-            throw e;
+            throw new RuntimeException("Erreur lors du traitement de l'événement séjour terminé", e);
         }
     }
 }

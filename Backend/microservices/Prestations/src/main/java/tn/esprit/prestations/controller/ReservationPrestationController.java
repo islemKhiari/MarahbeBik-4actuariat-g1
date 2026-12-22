@@ -1,6 +1,8 @@
 package tn.esprit.prestations.controller;
 
 import tn.esprit.prestations.dto.ReservationPrestationDTO;
+import tn.esprit.prestations.dto.ChoixSejour;
+import tn.esprit.prestations.dto.PrestationDTO;
 import tn.esprit.prestations.dto.ReservationResponse;
 import tn.esprit.prestations.dto.ReservationPrestationDetailResponse;
 
@@ -22,7 +24,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/reservations-prestations")
-@CrossOrigin(origins = "*")
 @AllArgsConstructor
 @Tag(
         name = "Réservations de prestations",
@@ -37,6 +38,30 @@ public class ReservationPrestationController {
     // =====================================================
     // Communication synchrone avec MS2 via OpenFeign
     // =====================================================
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @GetMapping("/mes-reservations")
+    public List<ReservationPrestationDTO> mesReservations() {
+        return reservationService.mesReservations();
+    }
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @GetMapping("/sejours-disponibles/{prestationId}")
+    public List<ChoixSejour> sejours(@PathVariable Long prestationId) {
+        return reservationService.sejours(prestationId);
+    }
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @GetMapping("/disponibles/{sejourId}")
+    public List<PrestationDTO> disponibles(@PathVariable Long sejourId) {
+        return reservationService.disponibles(sejourId);
+    }
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @PostMapping("/devis")
+    public ReservationPrestationDTO devis(@RequestBody ReservationPrestationDTO dto) {
+        return reservationService.devis(dto);
+    }
 
     @Operation(
             summary = "Récupérer une réservation de séjour via OpenFeign",

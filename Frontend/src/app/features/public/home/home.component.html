@@ -1,0 +1,184 @@
+<section class="home-page">
+  <!-- Hero méditerranéen -->
+  <div class="hero">
+    <div class="hero__overlay"></div>
+    <div class="hero__content">
+      <span class="hero__badge">Plateforme touristique tunisienne</span>
+      <h1>Bienvenue chez vous, partout en Tunisie</h1>
+      <p>
+        Réservez des maisons d’hôtes authentiques, vivez des expériences locales uniques
+        et profitez de recommandations adaptées à vos envies.
+      </p>
+
+      <!-- Barre de recherche principale style Airbnb -->
+      <form class="search-pill" (ngSubmit)="onSearch()">
+        <div class="search-field">
+          <label for="home-ville">Destination</label>
+          <input
+            id="home-ville"
+            type="text"
+            [(ngModel)]="ville"
+            name="ville"
+            placeholder="Djerba, Hammamet, Tozeur…"
+          />
+        </div>
+        <div class="divider"></div>
+        <div class="search-field compact">
+          <label for="home-cap">Voyageurs</label>
+          <input
+            id="home-cap"
+            type="number"
+            min="1"
+            max="20"
+            [(ngModel)]="capacite"
+            name="capacite"
+            placeholder="Nombre"
+          />
+        </div>
+        <div class="divider"></div>
+        <div class="search-field compact">
+          <label for="home-budget">Budget max / nuit</label>
+          <input
+            id="home-budget"
+            type="number"
+            min="0"
+            [(ngModel)]="budgetMax"
+            name="budgetMax"
+            placeholder="DT"
+          />
+        </div>
+        <button type="submit" class="search-submit" aria-label="Rechercher">
+          <fa-icon [icon]="faSearch"></fa-icon>
+          <span>Rechercher</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Destinations tunisiennes -->
+  <section class="section">
+    <div class="section__head">
+      <div>
+        <span class="eyebrow">Escapades tunisiennes</span>
+        <h2>Explorez nos destinations phares</h2>
+      </div>
+      <a routerLink="/hebergements" class="see-all">
+        Tout voir <fa-icon [icon]="faArrowRight"></fa-icon>
+      </a>
+    </div>
+
+    <div class="destinations-grid">
+      <article
+        class="dest-card"
+        *ngFor="let dest of destinations"
+        (click)="goToDestination(dest.name)"
+      >
+        <img [src]="dest.image" [alt]="dest.name" loading="lazy" />
+        <div class="dest-card__scrim"></div>
+        <div class="dest-card__info">
+          <span class="region">{{ dest.region }}</span>
+          <h3>{{ dest.name }}</h3>
+          <p>{{ dest.tagline }}</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Hébergements en vedette (données réelles MS1) -->
+  <section class="section">
+    <div class="section__head">
+      <div>
+        <span class="eyebrow">Maisons d’hôtes</span>
+        <h2>Hébergements sélectionnés</h2>
+      </div>
+      <a routerLink="/hebergements" class="see-all">
+        Voir le catalogue <fa-icon [icon]="faArrowRight"></fa-icon>
+      </a>
+    </div>
+
+    <app-skeleton-grid *ngIf="loadingMaisons" [count]="4"></app-skeleton-grid>
+
+    <div *ngIf="!loadingMaisons && maisonsNeedsAuth" class="auth-banner">
+      <div>
+        <strong>Retrouvez les maisons et les activités</strong>
+        <p>Connectez-vous pour découvrir les disponibilités et préparer votre séjour.</p>
+      </div>
+      <button type="button" class="mb-btn-primary" (click)="auth.login()">
+        Se connecter
+      </button>
+    </div>
+
+    <div *ngIf="!loadingMaisons && maisonsError" class="error-banner">
+      <p>{{ maisonsError }}</p>
+      <button type="button" class="mb-btn-outline" (click)="loadFeatured()">Réessayer</button>
+    </div>
+
+    <div *ngIf="!loadingMaisons && !maisonsError && !maisonsNeedsAuth && maisons.length" class="cards-grid">
+      <app-stay-card *ngFor="let maison of maisons" [maison]="maison"></app-stay-card>
+    </div>
+  </section>
+
+  <!-- Catégories de Prestations MS3 -->
+  <section class="section prestations-band">
+    <div class="section__head">
+      <div>
+        <span class="eyebrow">Expériences & Activités</span>
+        <h2>Enrichissez votre séjour avec nos prestations</h2>
+      </div>
+      <a routerLink="/prestations" class="see-all">
+        Toutes les prestations <fa-icon [icon]="faArrowRight"></fa-icon>
+      </a>
+    </div>
+
+    <div class="categories-row">
+      <button
+        type="button"
+        class="cat-tile"
+        *ngFor="let cat of categories"
+        (click)="goToCategory(cat.value)"
+      >
+        <span class="cat-icon" [style.background-color]="cat.bgColor" [style.color]="cat.color">
+          <span class="material-symbols-outlined">{{ cat.icon }}</span>
+        </span>
+        <strong>{{ cat.label }}</strong>
+        <small>{{ cat.description }}</small>
+      </button>
+    </div>
+
+    <div *ngIf="erreurPrestations" class="error-banner">
+      <p>Les activités sont momentanément indisponibles.</p>
+      <button type="button" class="mb-btn-outline" (click)="chargerPrestations()">Réessayer</button>
+    </div>
+    <div class="cards-grid" *ngIf="!loadingPrestations && !prestationsNeedsAuth && prestations.length" style="margin-top: 28px">
+      <app-prestation-card
+        *ngFor="let p of prestations"
+        [prestation]="p"
+      ></app-prestation-card>
+    </div>
+  </section>
+
+  <!-- Bannière Recommandations MS5 -->
+  <section class="section">
+    <div class="reco-banner">
+      <div class="reco-banner__text">
+        <span class="eyebrow light">Intelligence & Personnalisation</span>
+        <h2>Des séjours pensés selon votre style et votre budget</h2>
+        <p>
+          Indiquez votre destination idéale, votre fourchette de budget et votre type
+          d’hébergement favori pour découvrir nos recommandations personnalisées.
+        </p>
+        <div class="actions">
+          <a *ngIf="auth.isVoyageur()" routerLink="/voyageur/preferences" class="mb-btn-accent">
+            Configurer mes préférences
+          </a>
+          <a *ngIf="auth.isVoyageur()" routerLink="/voyageur/recommandations" class="btn-ghost-light">
+            Voir mes recommandations
+          </a>
+          <button *ngIf="!auth.isAuthenticated()" type="button" class="mb-btn-accent" (click)="auth.login('/voyageur/recommandations')">
+            Découvrir mes recommandations
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>

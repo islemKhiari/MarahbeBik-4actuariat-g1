@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 )
 public interface ReservationClient {
 
+    @GetMapping("/api/reservations")
+    java.util.List<ReservationResponse> lister();
+
     @GetMapping("/api/reservations/{id}")
     ReservationResponse findById(
             @PathVariable("id") Long id);

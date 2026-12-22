@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "reservations_prestations")
@@ -30,6 +31,22 @@ public class ReservationPrestation {
 
     @Column(name = "date_reservation", nullable = false)
     private LocalDateTime dateReservation;
+
+    private LocalDateTime creneau;
+
+    @Column(name = "prix_unitaire", precision = 19, scale = 2)
+    private BigDecimal prixUnitaire;
+
+    private String nomVoyageur;
+
+    @ElementCollection
+    @CollectionTable(name = "prestations_participants", joinColumns = @JoinColumn(name = "reservation_id"))
+    @Column(name = "nom", nullable = false)
+    private java.util.Set<String> participants = new java.util.LinkedHashSet<>();
+
+    public LocalDateTime debut() {
+        return creneau != null ? creneau : prestation.getDate();
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

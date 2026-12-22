@@ -35,41 +35,8 @@ public interface ReservationPrestationRepository
     List<ReservationPrestation> findByPrestation_Id(
             Long prestationId);
 
-    // Vérifier si une réservation active existe déjà
-    boolean existsByReservationSejourIdAndPrestation_IdAndStatutNot(
-            Long reservationSejourId,
-            Long prestationId,
-            StatutReservation statut);
+    @Query("select r.voyageurId from ReservationPrestation r where r.id = :id")
+    Optional<String> titulaire(@Param("id") Long id);
 
-    // Vérifier les doublons lors d'une modification
-    boolean existsByReservationSejourIdAndPrestation_IdAndStatutNotAndIdNot(
-            Long reservationSejourId,
-            Long prestationId,
-            StatutReservation statut,
-            Long reservationId);
-
-    // Calculer le nombre total de places réservées
-    @Query("""
-            SELECT COALESCE(SUM(r.nombrePlaces), 0)
-            FROM ReservationPrestation r
-            WHERE r.prestation.id = :prestationId
-            AND r.statut <> :statutExclu
-            """)
-    Long sumPlacesReservees(
-            @Param("prestationId") Long prestationId,
-            @Param("statutExclu") StatutReservation statutExclu);
-
-    // Calculer les places réservées en excluant
-    // la réservation en cours de modification
-    @Query("""
-            SELECT COALESCE(SUM(r.nombrePlaces), 0)
-            FROM ReservationPrestation r
-            WHERE r.prestation.id = :prestationId
-            AND r.statut <> :statutExclu
-            AND r.id <> :reservationId
-            """)
-    Long sumPlacesReserveesSansReservation(
-            @Param("prestationId") Long prestationId,
-            @Param("statutExclu") StatutReservation statutExclu,
-            @Param("reservationId") Long reservationId);
+    List<ReservationPrestation> findByVoyageurIdAndStatut(String voyageurId, StatutReservation statut);
 }

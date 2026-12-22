@@ -1,0 +1,72 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  BlocResponse,
+  ChangementStatutRequest,
+  DisponibiliteResponse,
+  PolitiqueAnnulationResponse,
+  ReservationRequest,
+  ReservationResponse,
+  StatutReservation,
+} from '../../shared/models/reservation.model';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class ReservationService {
+  private http = inject(HttpClient);
+  private readonly baseUrl = environment.apiUrl;
+
+  listerReservations(statut?: StatutReservation): Observable<ReservationResponse[]> {
+    let params = new HttpParams();
+    if (statut) {
+      params = params.set('statut', statut);
+    }
+    return this.http.get<ReservationResponse[]>(`${this.baseUrl}/reservations`, { params });
+  }
+
+  trouverReservation(id: number): Observable<ReservationResponse> {
+    return this.http.get<ReservationResponse>(`${this.baseUrl}/reservations/${id}`);
+  }
+
+  creerReservation(payload: ReservationRequest): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(`${this.baseUrl}/reservations`, payload);
+  }
+
+  annulerReservation(
+    id: number,
+    payload: ChangementStatutRequest
+  ): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(
+      `${this.baseUrl}/reservations/${id}/annuler`,
+      payload
+    );
+  }
+
+  listerBlocsParChambre(chambreId: number): Observable<BlocResponse[]> {
+    const params = new HttpParams().set('chambreId', chambreId.toString());
+    return this.http.get<BlocResponse[]>(`${this.baseUrl}/blocs`, { params });
+  }
+
+  verifierDisponibilite(
+    chambreId: number,
+    dateArrivee: string,
+    dateDepart: string
+  ): Observable<DisponibiliteResponse> {
+    const params = new HttpParams()
+      .set('chambreId', chambreId.toString())
+      .set('dateArrivee', dateArrivee)
+      .set('dateDepart', dateDepart);
+    return this.http.get<DisponibiliteResponse>(`${this.baseUrl}/blocs/disponibilite`, {
+      params,
+    });
+  }
+
+  listerPolitiquesAnnulation(): Observable<PolitiqueAnnulationResponse[]> {
+    return this.http.get<PolitiqueAnnulationResponse[]>(
+      `${this.baseUrl}/politiques-annulation`
+    );
+  }
+}

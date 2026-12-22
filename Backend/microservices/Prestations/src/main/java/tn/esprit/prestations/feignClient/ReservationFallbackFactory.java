@@ -1,60 +1,46 @@
 package tn.esprit.prestations.feignClient;
 
-import tn.esprit.prestations.exception.ServiceIndisponibleException;
-import tn.esprit.prestations.exception.ConflictException;
-import tn.esprit.prestations.exception.ResourceNotFoundException;
-
+import feign.codec.DecodeException;
 import org.springframework.cloud.openfeign.FallbackFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
+import tn.esprit.prestations.dto.ReservationResponse;
+import tn.esprit.prestations.exception.ConflictException;
+import tn.esprit.prestations.exception.ResourceNotFoundException;
+import tn.esprit.prestations.exception.ServiceIndisponibleException;
 
-import feign.codec.DecodeException;
+import java.util.List;
 
 @Component
-public class ReservationFallbackFactory
-        implements FallbackFactory<ReservationClient> {
-
+public class ReservationFallbackFactory implements FallbackFactory<ReservationClient> {
     @Override
     public ReservationClient create(Throwable cause) {
-
-        return id -> {
-
-            Throwable erreur = cause;
-
-            while (erreur != null) {
-
-                if (erreur instanceof ResponseStatusException ex) {
-
-                    if (ex.getStatusCode().value() == 404) {
-                        throw new ResourceNotFoundException(
-                                "Reservation de sejour", id);
-                    }
-
-                    throw ex;
-                }
-
-                if (erreur instanceof ConflictException ex) {
-                    throw ex;
-                }
-
-                if (erreur instanceof ResourceNotFoundException ex) {
-                    throw ex;
-                }
-
-                if (erreur instanceof DecodeException) {
-
-                    throw new ResponseStatusException(
-                            HttpStatus.BAD_GATEWAY,
-                            "Reponse MS2 illisible", erreur);
-                }
-
-                erreur = erreur.getCause();
+        return new ReservationClient() {
+            @Override
+            public List<ReservationResponse> lister() {
+                throw traiter(cause, null);
             }
 
-            throw new ServiceIndisponibleException(
-                    "Microservice reservation indisponible",
-                    cause);
+            @Override
+            public ReservationResponse findById(Long id) {
+                throw traiter(cause, id);
+            }
         };
+    }
+
+    private RuntimeException traiter(Throwable cause, Long id) {
+        for (Throwable erreur = cause; erreur != null; erreur = erreur.getCause()) {
+            if (erreur instanceof ResponseStatusException ex) {
+                if (id != null && ex.getStatusCode().value() == 404)
+                    return new ResourceNotFoundException("Réservation de séjour", id);
+                return ex;
+            }
+            if (erreur instanceof ConflictException ex) return ex;
+            if (erreur instanceof ResourceNotFoundException ex) return ex;
+            if (erreur instanceof DecodeException)
+                return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Réponse du service de séjours illisible", erreur);
+        }
+        return new ServiceIndisponibleException("Service de séjours indisponible", cause);
     }
 }

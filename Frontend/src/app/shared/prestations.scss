@@ -1,0 +1,29 @@
+:host { display: block; min-width: 0; color: var(--mb-text); }
+.page, .pile, .panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.page { max-width: 1180px; margin: auto; padding: 28px 24px 48px; gap: 24px; overflow-wrap: anywhere; }
+.panel { background: white; border: 1px solid var(--mb-border); border-radius: 18px; padding: 24px; box-shadow: var(--mb-shadow-sm); }
+h1, h2, h3 { margin: 0; color: var(--mb-primary-dark); line-height: 1.2; }
+h1 { font: 700 clamp(26px, 3vw, 38px)/1.15 var(--mb-font-display); }
+h2 { font-size: 21px; }
+h3 { font-size: 18px; }
+p { margin: 0; line-height: 1.55; color: var(--mb-text-muted); }
+.kicker { color: var(--mb-accent-dark); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .09em; }
+.actions, .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ligne { justify-content: space-between; }
+a:not([class*="mb-btn"]) { color: var(--mb-primary-dark); font-weight: 600; }
+label { display: grid; gap: 7px; font-size: 14px; font-weight: 600; min-width: 0; }
+input, select, textarea { font: inherit; border: 1px solid var(--mb-border); border-radius: 10px; background: white; padding: 12px; min-width: 0; width: 100%; color: var(--mb-text); }
+input[type=checkbox], input[type=radio] { accent-color: var(--mb-primary); width: 18px; height: 18px; flex: none; }
+:focus-visible { outline: 3px solid var(--mb-primary); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; opacity: .65; }
+summary { cursor: pointer; color: var(--mb-primary-dark); font-weight: 600; }
+.alerte, .note { padding: 14px 16px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.alerte { background: var(--mb-warning-bg); color: var(--mb-warning); }
+.note { background: var(--mb-primary-light); color: var(--mb-primary-dark); }
+.mb-skeleton { min-height: 200px; padding: 24px; }
+[aria-pressed=true] { background: var(--mb-primary); color: white; border-color: var(--mb-primary); }
+@media(max-width: 640px) {
+  .page { padding: 18px 14px; gap: 18px; }
+  .panel { padding: 16px; gap: 14px; }
+  .actions > button:not(.heure) { flex: 1 1 auto; }
+}

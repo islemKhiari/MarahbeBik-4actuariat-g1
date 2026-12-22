@@ -1,0 +1,158 @@
+<header class="mb-header" [class.mb-header--transparent]="variant === 'transparent'">
+  <div class="mb-header__inner">
+    <!-- Logo MarahbeBik -->
+    <a class="mb-logo" routerLink="/">
+      <img src="assets/icons/marhabebik-logo.svg" alt="MarahbeBik" class="mb-logo__icon" />
+      <span class="mb-logo__text">Marahbe<span>Bik</span></span>
+    </a>
+
+    <!-- Navigation centrale (style Airbnb épuré) -->
+    <nav class="mb-nav-tabs" aria-label="Navigation principale">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        Accueil
+      </a>
+      <a routerLink="/hebergements" routerLinkActive="active">
+        Hébergements
+      </a>
+      <a routerLink="/prestations" routerLinkActive="active">
+        Prestations
+      </a>
+      <a *ngIf="auth.isVoyageur()" routerLink="/voyageur/recommandations" routerLinkActive="active">
+        Pour vous
+      </a>
+      <a routerLink="/a-propos" routerLinkActive="active">
+        À propos
+      </a>
+    </nav>
+
+    <!-- Actions droite -->
+    <div class="mb-header__actions">
+      <!-- Recherche rapide compacte -->
+      <form *ngIf="showSearch" class="mb-quick-search" (ngSubmit)="onSubmitSearch()">
+        <input
+          type="text"
+          [(ngModel)]="searchTerm"
+          name="quickCity"
+          placeholder="Destination (Djerba, Hammamet…)"
+          aria-label="Rechercher une destination"
+        />
+        <button type="submit" aria-label="Rechercher">
+          <fa-icon [icon]="faSearch"></fa-icon>
+        </button>
+      </form>
+
+      <!-- Sélecteur de langue -->
+      <button
+        type="button"
+        class="mb-icon-btn"
+        [matMenuTriggerFor]="langMenu"
+        aria-label="Choisir la langue"
+      >
+        <fa-icon [icon]="faGlobe"></fa-icon>
+      </button>
+      <mat-menu #langMenu="matMenu">
+        <button mat-menu-item (click)="switchLang('fr')">
+          <span [style.font-weight]="currentLang === 'fr' ? 700 : 400">Français (FR)</span>
+        </button>
+        <button mat-menu-item (click)="switchLang('en')">
+          <span [style.font-weight]="currentLang === 'en' ? 700 : 400">English (EN)</span>
+        </button>
+        <button mat-menu-item (click)="switchLang('ar')">
+          <span [style.font-weight]="currentLang === 'ar' ? 700 : 400">العربية (AR)</span>
+        </button>
+      </mat-menu>
+
+      <!-- Menu utilisateur style Airbnb -->
+      <button
+        type="button"
+        class="mb-user-pill"
+        [matMenuTriggerFor]="userMenu"
+        aria-label="Menu compte"
+      >
+        <fa-icon [icon]="faBars" class="bars"></fa-icon>
+        <span *ngIf="auth.isAuthenticated()" class="avatar-circle">{{ getInitials() }}</span>
+        <fa-icon *ngIf="!auth.isAuthenticated()" [icon]="faUserCircle" class="avatar-guest"></fa-icon>
+      </button>
+
+      <mat-menu #userMenu="matMenu" class="mb-user-menu">
+        <ng-container *ngIf="!auth.isAuthenticated()">
+          <button mat-menu-item (click)="login()">
+            <fa-icon [icon]="faUser"></fa-icon>
+            <strong style="margin-left: 10px">Se connecter</strong>
+          </button>
+          <button mat-menu-item (click)="register()">
+            <span style="margin-left: 24px">S’inscrire</span>
+          </button>
+          <mat-divider></mat-divider>
+          <a mat-menu-item routerLink="/hebergements">
+            <fa-icon [icon]="faHome"></fa-icon>
+            <span style="margin-left: 10px">Explorer les hébergements</span>
+          </a>
+          <a mat-menu-item routerLink="/prestations">
+            <fa-icon [icon]="faCompass"></fa-icon>
+            <span style="margin-left: 10px">Prestations touristiques</span>
+          </a>
+        </ng-container>
+
+        <ng-container *ngIf="auth.isAuthenticated()">
+          <div class="mb-menu-header">
+            <div class="name">{{ auth.profile()?.fullName }}</div>
+            <div class="email">{{ auth.profile()?.email }}</div>
+            <div class="roles">
+              <span *ngFor="let r of auth.profile()?.roles" class="role-tag">{{ r === 'HOTE' ? 'Hôte' : r === 'ADMIN' ? 'Administrateur' : 'Voyageur' }}</span>
+            </div>
+          </div>
+          <mat-divider></mat-divider>
+
+          <a mat-menu-item routerLink="/prestations">
+            <fa-icon [icon]="faCompass"></fa-icon>
+            <span style="margin-left: 10px">Découvrir les activités</span>
+          </a>
+          <ng-container *ngIf="auth.isVoyageur()">
+            <a mat-menu-item routerLink="/voyageur/profil">
+              <fa-icon [icon]="faUser"></fa-icon>
+              <span style="margin-left: 10px">Mon profil</span>
+            </a>
+            <a mat-menu-item routerLink="/voyageur/reservations">
+              <fa-icon [icon]="faCalendarCheck"></fa-icon>
+              <span style="margin-left: 10px">Mes réservations</span>
+            </a>
+            <a mat-menu-item routerLink="/voyageur/prestations">
+              <fa-icon [icon]="faCompass"></fa-icon>
+              <span style="margin-left: 10px">Mes prestations</span>
+            </a>
+            <a mat-menu-item routerLink="/voyageur/avis">
+              <fa-icon [icon]="faStar"></fa-icon>
+              <span style="margin-left: 10px">Mes avis</span>
+            </a>
+            <a mat-menu-item routerLink="/voyageur/preferences">
+              <fa-icon [icon]="faSlidersH"></fa-icon>
+              <span style="margin-left: 10px">Mes préférences</span>
+            </a>
+            <a mat-menu-item routerLink="/voyageur/recommandations">
+              <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: middle">auto_awesome</span>
+              <span style="margin-left: 8px">Recommandations</span>
+            </a>
+          </ng-container>
+
+          <a mat-menu-item *ngIf="auth.isHote()" routerLink="/hote/prestations">
+            <fa-icon [icon]="faHome"></fa-icon>
+            <span style="margin-left: 10px">Gérer mes prestations</span>
+          </a>
+          <ng-container *ngIf="auth.isAdmin() && !auth.isHote() && !auth.isVoyageur()">
+            <a mat-menu-item routerLink="/espace-bientot">
+              <fa-icon [icon]="faHome"></fa-icon>
+              <span style="margin-left: 10px">Mon espace (bientôt)</span>
+            </a>
+          </ng-container>
+
+          <mat-divider></mat-divider>
+          <button mat-menu-item (click)="logout()">
+            <fa-icon [icon]="faSignOutAlt"></fa-icon>
+            <span style="margin-left: 10px">Déconnexion</span>
+          </button>
+        </ng-container>
+      </mat-menu>
+    </div>
+  </div>
+</header>

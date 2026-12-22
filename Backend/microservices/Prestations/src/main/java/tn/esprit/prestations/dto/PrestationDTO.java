@@ -9,7 +9,6 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class PrestationDTO {
 
     private Long id;
@@ -21,5 +20,8 @@ public class PrestationDTO {
     private Long hebergementId;
     private String categorie;
 
-    private List<Long> reservationIds;
+    private Boolean active;
+    private List<LocalDateTime> autresHoraires;
+    private List<CreneauDTO> creneaux;
+    private long delaiAnnulationMinutes;
 }

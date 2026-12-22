@@ -1,0 +1,61 @@
+// =========================================================
+// MarahbeBik — Palette méditerranéenne & tunisienne
+// Scopée pour permettre l'ajout ultérieur des templates HOTE & ADMIN
+// sans conflit CSS.
+// =========================================================
+
+:root {
+  // Identité Sidi Bou Saïd / Méditerranée / Jasmin / Terracotta
+  --mb-primary: #0E6BA8;
+  --mb-primary-dark: #1B4965;
+  --mb-primary-light: #E8F4FA;
+  --mb-accent: #D4704A;
+  --mb-accent-dark: #B55432;
+  --mb-accent-light: #FDF1EC;
+  --mb-sand: #FAF6F1;
+  --mb-gold: #E9A84C;
+  --mb-teal: #1D8A82;
+
+  // Neutres hérités de l'ergonomie Airbnb
+  --mb-text: #1F2933;
+  --mb-text-muted: #5F6C7B;
+  --mb-border: #E2E6EA;
+  --mb-surface: #FFFFFF;
+  --mb-surface-hover: #F5F7F9;
+
+  // Statuts métier
+  --mb-success: #1B8755;
+  --mb-success-bg: #E7F6EE;
+  --mb-warning: #B76E00;
+  --mb-warning-bg: #FFF5E0;
+  --mb-danger: #C93A3A;
+  --mb-danger-bg: #FDECEC;
+
+  // Rayons & Ombres
+  --mb-radius-sm: 8px;
+  --mb-radius-md: 12px;
+  --mb-radius-lg: 18px;
+  --mb-radius-pill: 999px;
+  --mb-shadow-sm: 0 2px 8px rgba(14, 42, 71, 0.06);
+  --mb-shadow-md: 0 8px 24px rgba(14, 42, 71, 0.09);
+  --mb-shadow-lg: 0 16px 40px rgba(14, 42, 71, 0.14);
+
+  // Typographie
+  --mb-font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mb-font-display: 'Playfair Display', Georgia, serif;
+}
+
+// Scopes réservés pour les futurs templates
+[data-theme='public'],
+[data-theme='voyageur'] {
+  color: var(--mb-text);
+  font-family: var(--mb-font-body);
+}
+
+[data-theme='hote'] {
+  // Futur template Hôte — isolé ici
+}
+
+[data-theme='admin'] {
+  // Futur template Admin — isolé ici
+}

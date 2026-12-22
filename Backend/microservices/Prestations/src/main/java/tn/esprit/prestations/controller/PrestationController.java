@@ -3,6 +3,7 @@ package tn.esprit.prestations.controller;
 import jakarta.servlet.http.HttpServletRequest;
 
 import tn.esprit.prestations.dto.PrestationDTO;
+import tn.esprit.prestations.dto.OffreHote;
 import tn.esprit.prestations.dto.MaisonResponse;
 import tn.esprit.prestations.dto.PrestationDetailResponse;
 import tn.esprit.prestations.service.PrestationService;
@@ -23,7 +24,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/prestations")
-@CrossOrigin(origins = "*")
 @AllArgsConstructor
 @Tag(name = "Prestations",
         description = "Gestion des prestations touristiques")
@@ -33,6 +33,18 @@ public class PrestationController {
     private final HebergementClient hebergementClient;
 
     // Communication synchrone avec MS1 via OpenFeign
+    @PreAuthorize("hasRole('HOTE')")
+    @GetMapping("/hote/{maisonId}")
+    public List<OffreHote> tableauHote(@PathVariable Long maisonId) {
+        return prestationService.tableauHote(maisonId);
+    }
+
+    @PreAuthorize("hasRole('HOTE')")
+    @PatchMapping("/{id}/activation")
+    public PrestationDTO activer(@PathVariable Long id, @RequestParam boolean active) {
+        return prestationService.activer(id, active);
+    }
+
     @Operation(
             summary = "Recuperer un hebergement via OpenFeign",
             description = "Communication synchrone entre MS3 et MS1"

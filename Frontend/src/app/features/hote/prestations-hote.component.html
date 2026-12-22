@@ -1,0 +1,127 @@
+<section class="page">
+  <div class="ligne">
+    <div><span class="kicker">Espace hôte</span><h1>Mes prestations</h1></div>
+    @if (maisons.length && !chargement && !formulaire && !erreur) {
+      <button class="mb-btn-accent" [disabled]="envoi" (click)="ouvrir()">Créer une prestation</button>
+    }
+  </div>
+  @if (maisons.length && !formulaire) {
+    <label>Maison d’hôtes
+      <select [(ngModel)]="maison" [disabled]="chargement || envoi" (ngModelChange)="charger()">
+        @for (m of maisons; track m.id) { <option [ngValue]="m.id">{{ m.nom }} · {{ m.ville }}</option> }
+      </select>
+    </label>
+  }
+  @if (chargement) {
+    <div class="mb-skeleton" role="status">Chargement de votre espace…</div>
+  } @else if (erreur) {
+    <app-empty-state icon="cloud_off" title="Impossible de charger vos activités" [message]="erreur"
+      actionLabel="Réessayer" (action)="maison ? charger() : chargerMaisons()" />
+  } @else if (!maisons.length) {
+    <app-empty-state icon="villa" title="Aucune maison associée" message="Vous pourrez créer vos activités dès qu’une maison sera rattachée à votre compte." />
+  } @else if (formulaire; as f) {
+    <form class="panel" #form="ngForm" (ngSubmit)="form.valid && enregistrer(f)">
+      <h2>{{ edition ? 'Modifier votre prestation' : 'Nouvelle prestation' }}</h2>
+      <label>Nom de la prestation
+        <input id="titre-offre" name="titre" [(ngModel)]="f.titre" maxlength="255" required />
+      </label>
+      <label>Description
+        <textarea name="description" [(ngModel)]="f.description" maxlength="1000" rows="3"></textarea>
+      </label>
+      <div class="champs">
+        <label>Maison d’hôtes
+          <select name="maison" [(ngModel)]="f.hebergementId" required [disabled]="maisonFixe">
+            @for (m of maisons; track m.id) { <option [ngValue]="m.id">{{ m.nom }} · {{ m.ville }}</option> }
+          </select>
+        </label>
+        <label>Catégorie
+          <select name="categorie" [(ngModel)]="f.categorie" required>
+            @for (cat of categories; track cat.value) { <option [value]="cat.value">{{ cat.label }}</option> }
+          </select>
+        </label>
+        <label>Tarif par personne (TND)
+          <input type="number" min="0" step="0.01" name="prix" [(ngModel)]="f.prix" required />
+        </label>
+        <label>Places par créneau
+          <input type="number" min="1" step="1" name="capacite" [(ngModel)]="f.capaciteMax" required />
+        </label>
+      </div>
+      <h3>Dates et horaires</h3>
+      <p>Heure locale de la maison. Chaque horaire dispose de sa propre capacité.</p>
+      @if (maisonFixe) { <p class="note">Conservez la maison et les horaires déjà réservés pour préserver l’historique.</p> }
+      <label>Premier horaire
+        <input type="datetime-local" name="date" [(ngModel)]="f.date" required />
+      </label>
+      @for (date of f.autresHoraires; track $index; let i = $index) {
+        <div class="horaire">
+          <label>Horaire supplémentaire
+            <input type="datetime-local" [name]="'horaire' + i" [(ngModel)]="f.autresHoraires[i]" required />
+          </label>
+          <button type="button" class="mb-btn-outline" (click)="f.autresHoraires.splice(i,1)">Retirer</button>
+        </div>
+      }
+      <div class="ligne">
+        <button class="mb-btn-outline" type="button" (click)="f.autresHoraires.push('')">Ajouter un horaire</button>
+        <label class="actions"><input type="checkbox" name="active" [(ngModel)]="f.active" /> Ouvrir les réservations</label>
+      </div>
+      @if (form.invalid && form.dirty) { <p class="alerte">Renseignez les champs obligatoires, un prix positif ou nul et au moins une place.</p> }
+      @if (erreurAction) { <p role="alert" class="alerte">{{ erreurAction }}</p> }
+      <div class="actions">
+        <button type="submit" class="mb-btn-primary" [disabled]="form.invalid || envoi">{{ envoi ? 'Enregistrement…' : 'Enregistrer' }}</button>
+        <button type="button" class="mb-btn-outline" [disabled]="envoi" (click)="formulaire = undefined">Annuler</button>
+      </div>
+    </form>
+  } @else {
+    @let chiffres = stats;
+    <div class="stats">
+      <div class="panel"><strong>{{ chiffres.nombre }}</strong> Réservations à venir</div>
+      <div class="panel"><strong>{{ chiffres.participants }}</strong> Participants attendus</div>
+      <div class="panel"><strong>{{ prix(chiffres.total) }}</strong> Montant à venir
+        @if (chiffres.incomplet) { <small>Hors tarifs non enregistrés</small> }
+      </div>
+      <div class="panel"><strong>{{ chiffres.annulations }}</strong> Annulations au total</div>
+    </div>
+    @for (o of offres; track o.prestation.id) {
+      @let p = o.prestation;
+      <article class="panel">
+        <div class="ligne"><h2>{{ p.titre }}</h2><strong [class]="p.active ? 'ouvert' : 'suspendu'">{{ p.active ? 'Active' : 'Suspendue' }}</strong></div>
+        <p>{{ prix(p.prix) }} par personne · {{ p.capaciteMax }} places par créneau</p>
+        @for (c of p.creneaux; track c.date) {
+          <div class="ligne">
+            <span>{{ c.date | date:'EEEE d MMMM yyyy à HH:mm' }}</span>
+            <span>{{ c.motif || c.placesRestantes + (c.placesRestantes > 1 ? ' places disponibles' : ' place disponible') }}</span>
+          </div>
+        }
+        <details>
+          <summary>Réservations et participants ({{ o.reservations.length }})</summary>
+          @for (r of o.reservations; track $index) {
+            <div class="ligne participant">
+              <strong>{{ r.nomVoyageur || 'Voyageur' }} · {{ r.nombrePlaces }} place{{ r.nombrePlaces > 1 ? 's' : '' }}</strong>
+              @if (r.participants.length) { <p>Participants · {{ r.participants.join(', ') }}</p> }
+              <span>{{ r.creneau | date:'dd MMM yyyy à HH:mm' }}</span>
+              <span>{{ prix(r.prixTotal) }}</span>
+              <app-status-badge [status]="r.statut === 'CONFIRMEE' && r.terminee ? 'TERMINEE' : r.statut" />
+            </div>
+          } @empty { <p>Aucune réservation reçue.</p> }
+        </details>
+        <div class="actions">
+          <button class="mb-btn-primary" [disabled]="envoi" (click)="ouvrir(o)">Modifier</button>
+          <button class="mb-btn-outline" [disabled]="envoi" (click)="basculer(p)">{{ p.active ? 'Suspendre' : 'Réactiver' }}</button>
+          @if (!o.reservations.length) {
+            <button class="mb-btn-danger" [disabled]="envoi" (click)="supprimer = p.id">Supprimer</button>
+          }
+        </div>
+        @if (supprimer === p.id) {
+          <div class="alerte pile">
+            Supprimer définitivement cette prestation ?
+            <div class="actions">
+              <button class="mb-btn-outline" [disabled]="envoi" (click)="supprimer = undefined">Conserver</button>
+              <button class="mb-btn-danger" [disabled]="envoi" (click)="retirer(p.id)">Confirmer la suppression</button>
+            </div>
+          </div>
+        }
+        @if (o.reservations.length) { <small>La suspension empêche les nouvelles réservations. Les inscriptions existantes restent valables.</small> }
+      </article>
+    } @empty { <app-empty-state title="Votre première activité" message="Créez une prestation et choisissez les horaires auxquels accueillir vos voyageurs." /> }
+  }
+</section>
