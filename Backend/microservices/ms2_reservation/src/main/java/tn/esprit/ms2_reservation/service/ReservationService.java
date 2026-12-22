@@ -13,6 +13,7 @@ import tn.esprit.ms2_reservation.client.HebergementClient.EquipementDistant;
 import tn.esprit.ms2_reservation.client.HebergementClient.MaisonDistante;
 
 import tn.esprit.ms2_reservation.dto.ChangementStatutRequest;
+import tn.esprit.ms2_reservation.dto.ReservationCompletedEventDTO;
 import tn.esprit.ms2_reservation.dto.ReservationRequest;
 import tn.esprit.ms2_reservation.dto.ReservationResponse;
 
@@ -28,6 +29,7 @@ import tn.esprit.ms2_reservation.exception.ServiceIndisponibleException;
 
 import tn.esprit.ms2_reservation.mapper.Mapper;
 import tn.esprit.ms2_reservation.repository.ReservationRepository;
+import tn.esprit.ms2_reservation.producer.ReservationProducer;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -47,11 +49,13 @@ public class ReservationService {
     private final PolitiqueAnnulationService politiqueService;
     private final BlocDisponibiliteService blocService;
     private final HebergementClient hebergementClient;
-
-    // Publication des evenements internes Spring
+    private final ReservationProducer reservationProducer;
     private final ApplicationEventPublisher eventPublisher;
 
-    // READ : toutes les reservations ou filtrees
+    // ==========================================
+    // LISTER LES RESERVATIONS
+    // ==========================================
+
     @Transactional(readOnly = true)
     public List<ReservationResponse> lister(
             String voyageurId,
@@ -86,13 +90,21 @@ public class ReservationService {
                 .toList();
     }
 
+    // ==========================================
+    // TROUVER UNE RESERVATION
+    // ==========================================
+
     @Transactional(readOnly = true)
     public ReservationResponse trouver(Long id) {
 
         return Mapper.toReservationResponse(chercher(id));
     }
 
-    // CREATE : verifier MS1 et reserver la chambre
+    // ==========================================
+    // CREATION RESERVATION
+    // COMMUNICATION SYNCHRONE MS2 -> MS1
+    // ==========================================
+
     public ReservationResponse creer(
             ReservationRequest request) {
 
@@ -136,6 +148,7 @@ public class ReservationService {
         }
 
         // Verrou par chambre
+
         blocService.verrouillerChambre(chambre.id());
 
         if (!blocService.estDisponible(
@@ -197,9 +210,11 @@ public class ReservationService {
         return Mapper.toReservationResponse(enregistree);
     }
 
-    // CONFIRMEE -> ANNULEE
-    // Calcul de penalite, liberation de chambre
-    // et communication asynchrone avec MS3
+    // ==========================================
+    // ANNULATION RESERVATION
+    // COMMUNICATION ASYNCHRONE MS2 -> MS3
+    // ==========================================
+
     public ReservationResponse annuler(
             Long id,
             ChangementStatutRequest request) {
@@ -210,9 +225,11 @@ public class ReservationService {
                 reservation.getStatut();
 
         // Annulation du sejour
+
         reservation.annuler();
 
         // Historique
+
         reservation.ajouterHistorique(
                 ligneHistorique(
                         ancien,
@@ -220,12 +237,11 @@ public class ReservationService {
                         request.modifiePar(),
                         request.motif()));
 
-        // Liberer la chambre
+        // Liberation de la chambre
+
         blocService.libererPourReservation(id);
 
-        // ==================================
-        // RABBITMQ : EVENEMENT D'ANNULATION
-        // ==================================
+        // Evenement RabbitMQ vers MS3
 
         ReservationAnnuleeEvent event =
                 new ReservationAnnuleeEvent(
@@ -236,13 +252,18 @@ public class ReservationService {
                         reservation.getIdentifiantVoyageur()
                 );
 
-        // Le Producer publiera apres le commit
+        // Publication apres le commit
+
         eventPublisher.publishEvent(event);
 
         return Mapper.toReservationResponse(reservation);
     }
 
-    // CONFIRMEE -> TERMINEE
+    // ==========================================
+    // TERMINER UNE RESERVATION
+    // COMMUNICATION ASYNCHRONE MS2 -> MS4
+    // ==========================================
+
     public ReservationResponse terminer(
             Long id,
             ChangementStatutRequest request) {
@@ -261,8 +282,26 @@ public class ReservationService {
                         request.modifiePar(),
                         request.motif()));
 
+        if (reservation.getStatut()
+                == StatutReservation.TERMINEE) {
+
+            ReservationCompletedEventDTO event =
+                    new ReservationCompletedEventDTO(
+                            reservation.getIdentifiant(),
+                            reservation.getIdentifiantVoyageur(),
+                            reservation.getIdentifiantHebergement(),
+                            reservation.getDateDepart()
+                    );
+
+            reservationProducer.sendReservationCompleted(event);
+        }
+
         return Mapper.toReservationResponse(reservation);
     }
+
+    // ==========================================
+    // RECHERCHER UNE RESERVATION
+    // ==========================================
 
     private Reservation chercher(Long id) {
 
@@ -272,7 +311,10 @@ public class ReservationService {
                                 "Reservation introuvable : " + id));
     }
 
-    // Communication synchrone OpenFeign vers MS1
+    // ==========================================
+    // COMMUNICATION SYNCHRONE OPENFEIGN MS1
+    // ==========================================
+
     private MaisonDistante chargerMaison(Long maisonId) {
 
         try {
@@ -291,7 +333,10 @@ public class ReservationService {
         }
     }
 
-    // Calcul du prix total
+    // ==========================================
+    // CALCUL DU PRIX TOTAL
+    // ==========================================
+
     private BigDecimal calculerPrixTotal(
             ChambreDistante chambre,
             LocalDate arrivee,
@@ -316,7 +361,10 @@ public class ReservationService {
                         java.math.RoundingMode.HALF_UP);
     }
 
-    // Historique des changements de statut
+    // ==========================================
+    // HISTORIQUE DES CHANGEMENTS DE STATUT
+    // ==========================================
+
     private HistoriqueStatut ligneHistorique(
             StatutReservation ancien,
             StatutReservation nouveau,

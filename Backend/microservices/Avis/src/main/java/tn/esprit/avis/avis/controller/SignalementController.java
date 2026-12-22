@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.avis.avis.dto.SignalementRequestDTO;
 import tn.esprit.avis.avis.dto.SignalementResponseDTO;
@@ -25,6 +26,7 @@ public class SignalementController {
 
     @Operation(summary = "Signaler un avis")
     @ApiResponse(responseCode = "201", description = "Signalement créé avec succès")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE')")
     @PostMapping("/avis/{avisId}")
     public ResponseEntity<SignalementResponseDTO> signalerAvis(
             @PathVariable Long avisId,
@@ -34,6 +36,7 @@ public class SignalementController {
 
     @Operation(summary = "Afficher tous les signalements")
     @ApiResponse(responseCode = "200", description = "Liste des signalements récupérée")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<List<SignalementResponseDTO>> getAllSignalements() {
         return ResponseEntity.ok(signalementService.getAllSignalements());
@@ -41,6 +44,7 @@ public class SignalementController {
 
     @Operation(summary = "Afficher les signalements d'un avis")
     @ApiResponse(responseCode = "200", description = "Liste des signalements de l'avis récupérée")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/avis/{avisId}")
     public ResponseEntity<List<SignalementResponseDTO>> getSignalementsParAvis(@PathVariable Long avisId) {
         return ResponseEntity.ok(signalementService.getSignalementsParAvis(avisId));
@@ -48,6 +52,7 @@ public class SignalementController {
 
     @Operation(summary = "Afficher les signalements par statut")
     @ApiResponse(responseCode = "200", description = "Liste des signalements filtrée par statut")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/statut")
     public ResponseEntity<List<SignalementResponseDTO>> getSignalementsParStatut(
             @RequestParam(defaultValue = "EN_ATTENTE") StatutSignalement statut) {
@@ -56,6 +61,7 @@ public class SignalementController {
 
     @Operation(summary = "Traiter un signalement")
     @ApiResponse(responseCode = "200", description = "Signalement traité avec succès")
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{signalementId}/traiter")
     public ResponseEntity<SignalementResponseDTO> traiterSignalement(
             @PathVariable Long signalementId,
@@ -65,6 +71,7 @@ public class SignalementController {
 
     @Operation(summary = "Supprimer un signalement")
     @ApiResponse(responseCode = "204", description = "Signalement supprimé avec succès")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{signalementId}")
     public ResponseEntity<Void> supprimerSignalement(@PathVariable Long signalementId) {
         signalementService.supprimerSignalement(signalementId);
