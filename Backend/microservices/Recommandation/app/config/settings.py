@@ -9,6 +9,8 @@ class Settings:
     database_url: str = "postgresql+psycopg://postgres:VOTRE_MOT_DE_PASSE@localhost:5432/recommandation_db"
     eureka_enabled: bool = True
     eureka_url: str = "http://localhost:8761/eureka/"
+    ms1_url: str = "http://localhost:8081"
+    ms4_url: str = "http://localhost:8084"
 
     @classmethod
     def from_env(cls):
@@ -19,4 +21,6 @@ class Settings:
             database_url=os.getenv("DATABASE_URL", cls.database_url),
             eureka_enabled=os.getenv("EUREKA_ENABLED", "true").lower() == "true",
             eureka_url=os.getenv("EUREKA_URL", cls.eureka_url),
+            ms1_url=os.getenv("MS1_URL", cls.ms1_url),
+            ms4_url=os.getenv("MS4_URL", cls.ms4_url),
         )

@@ -25,6 +25,17 @@ public class ReservationEligibleServiceImpl implements IReservationEligibleServi
     }
 
     @Override
+    public ReservationEligible creerReservationEligible(Long reservationSejourId, Long hebergementId, String voyageurId, java.time.LocalDate dateFinSejour) {
+        ReservationEligible reservation = ReservationEligible.builder()
+                .reservationId(reservationSejourId)
+                .maisonId(hebergementId)
+                .voyageurId(voyageurId)
+                .dateFinSejour(dateFinSejour)
+                .build();
+        return enregistrerReservationEligible(reservation);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public boolean verifierEligibilite(Long reservationId) {
         return reservationEligibleRepository.existsById(reservationId);

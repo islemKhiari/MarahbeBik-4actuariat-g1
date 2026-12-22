@@ -6,7 +6,10 @@ import tn.esprit.ms2_reservation.event.SejourTermineEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import java.util.function.Supplier;
 import tn.esprit.ms2_reservation.client.HebergementClient;
 import tn.esprit.ms2_reservation.client.HebergementClient.ChambreDistante;
 import tn.esprit.ms2_reservation.client.HebergementClient.EquipementDistant;
@@ -48,7 +51,7 @@ public class ReservationService {
     private final PolitiqueAnnulationService politiqueService;
     private final BlocDisponibiliteService blocService;
     private final HebergementClient hebergementClient;
-
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
     // Publication des evenements internes Spring
     private final ApplicationEventPublisher eventPublisher;
 
@@ -294,7 +297,8 @@ public class ReservationService {
                 "SEJOUR_TERMINE",
                 reservation.getIdentifiant(),
                 reservation.getIdentifiantHebergement(),
-                reservation.getIdentifiantVoyageur()
+                reservation.getIdentifiantVoyageur(),
+                reservation.getDateDepart()
         );
 
         eventPublisher.publishEvent(event);
@@ -313,19 +317,35 @@ public class ReservationService {
     // Communication synchrone OpenFeign vers MS1
     private MaisonDistante chargerMaison(Long maisonId) {
 
-        try {
+        CircuitBreaker circuitBreaker =
+                circuitBreakerRegistry.circuitBreaker("hebergement");
 
-            return hebergementClient.trouverMaison(maisonId);
+        try {
+            Supplier<MaisonDistante> supplier =
+                    CircuitBreaker.decorateSupplier(
+                            circuitBreaker,
+                            () -> hebergementClient.trouverMaison(maisonId)
+                    );
+
+            return supplier.get();
 
         } catch (FeignException.NotFound e) {
 
             throw new RessourceIntrouvableException(
-                    "Hebergement introuvable : " + maisonId);
+                    "Hebergement introuvable : " + maisonId
+            );
+
+        } catch (CallNotPermittedException e) {
+
+            throw new ServiceIndisponibleException(
+                    "Circuit ouvert : le service hebergement est indisponible"
+            );
 
         } catch (FeignException e) {
 
             throw new ServiceIndisponibleException(
-                    "Le service hebergement est indisponible");
+                    "Le service hebergement est indisponible"
+            );
         }
     }
 

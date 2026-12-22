@@ -16,7 +16,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import tn.esprit.ms2_reservation.client.HebergementClient;
 import tn.esprit.ms2_reservation.client.HebergementClient.ChambreDistante;
 import tn.esprit.ms2_reservation.client.HebergementClient.EquipementDistant;
@@ -63,7 +64,8 @@ class ReservationServiceTest {
 
     @Mock
     HebergementClient hebergementClient;
-
+    @Mock
+    CircuitBreakerRegistry circuitBreakerRegistry;
     @Mock
     ApplicationEventPublisher eventPublisher;
 
@@ -94,6 +96,10 @@ class ReservationServiceTest {
 
         when(reservationRepository.save(any(Reservation.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Configuration du Circuit Breaker pour les tests
+        when(circuitBreakerRegistry.circuitBreaker("hebergement"))
+                .thenReturn(CircuitBreaker.ofDefaults("hebergement"));
     }
 
     // --------------------------------------------------
