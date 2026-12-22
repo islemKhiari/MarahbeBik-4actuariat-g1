@@ -7,9 +7,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.avis.avis.dto.*;
 import tn.esprit.avis.avis.entity.*;
+import tn.esprit.avis.avis.exception.ResourceNotFoundException;
 import tn.esprit.avis.avis.mapper.AvisMapper;
 import tn.esprit.avis.avis.repository.AvisRepository;
 import tn.esprit.avis.avis.repository.ReservationEligibleRepository;
+import tn.esprit.avis.avis.client.HebergementClient;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +24,7 @@ public class AvisServiceImpl implements IAvisService {
     private final AvisRepository avisRepository;
     private final ReservationEligibleRepository reservationEligibleRepository;
     private final AvisMapper avisMapper;
+    private final HebergementClient hebergementClient;
 
     @Override
     public AvisResponseDTO creerAvis(AvisRequestDTO dto) {
@@ -131,5 +134,27 @@ public class AvisServiceImpl implements IAvisService {
         avis.setReponseContenu(dto.getReponseContenu());
         avis.setDateReponse(LocalDateTime.now());
         return avisMapper.toDTO(avisRepository.save(avis));
+    }
+
+    @Override
+    public AvisDetailResponseDTO getAvisWithDetails(Long id) {
+        Avis avis = avisRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable avec l'id : " + id));
+
+        // Remplace toResponseDTO par le vrai nom dans AvisMapper si besoin
+        AvisResponseDTO avisDTO = avisMapper.toDTO(avis);
+
+        MaisonResponseDTO maison;
+        try {
+            maison = hebergementClient.getMaisonById(avis.getMaisonId());
+        } catch (Exception e) {
+            // Si ms1_hebergement est arrete, l'avis est quand meme retourne
+            maison = null;
+        }
+
+        return AvisDetailResponseDTO.builder()
+                .avis(avisDTO)
+                .maison(maison)
+                .build();
     }
 }

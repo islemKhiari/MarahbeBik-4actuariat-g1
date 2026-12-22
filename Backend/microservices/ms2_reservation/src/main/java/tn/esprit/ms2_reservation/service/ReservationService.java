@@ -9,6 +9,7 @@ import tn.esprit.ms2_reservation.client.HebergementClient.ChambreDistante;
 import tn.esprit.ms2_reservation.client.HebergementClient.EquipementDistant;
 import tn.esprit.ms2_reservation.client.HebergementClient.MaisonDistante;
 import tn.esprit.ms2_reservation.dto.ChangementStatutRequest;
+import tn.esprit.ms2_reservation.dto.ReservationCompletedEventDTO;
 import tn.esprit.ms2_reservation.dto.ReservationRequest;
 import tn.esprit.ms2_reservation.dto.ReservationResponse;
 import tn.esprit.ms2_reservation.entity.HistoriqueStatut;
@@ -19,6 +20,8 @@ import tn.esprit.ms2_reservation.exception.RessourceIntrouvableException;
 import tn.esprit.ms2_reservation.exception.ServiceIndisponibleException;
 import tn.esprit.ms2_reservation.mapper.Mapper;
 import tn.esprit.ms2_reservation.repository.ReservationRepository;
+import tn.esprit.ms2_reservation.dto.ReservationCompletedEventDTO;
+import tn.esprit.ms2_reservation.producer.ReservationProducer;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -37,6 +40,7 @@ public class ReservationService {
     private final PolitiqueAnnulationService politiqueService;
     private final BlocDisponibiliteService blocService;
     private final HebergementClient hebergementClient;
+    private final ReservationProducer reservationProducer;
 
     // READ : toutes les réservations, ou filtrées (voyageur, hôte, statut)
     @Transactional(readOnly = true)
@@ -120,15 +124,26 @@ public class ReservationService {
     }
 
     // CONFIRMEE -> TERMINEE
+// CONFIRMEE -> TERMINEE
     public ReservationResponse terminer(Long id, ChangementStatutRequest request) {
         Reservation reservation = chercher(id);
         StatutReservation ancien = reservation.getStatut();
         reservation.terminer();
         reservation.ajouterHistorique(ligneHistorique(ancien, reservation.getStatut(),
                 request.modifiePar(), request.motif()));
+
+        if (reservation.getStatut() == StatutReservation.TERMINEE) {
+            ReservationCompletedEventDTO event = new ReservationCompletedEventDTO(
+                    reservation.getIdentifiant(),
+                    reservation.getIdentifiantVoyageur(),
+                    reservation.getIdentifiantHebergement(),
+                    reservation.getDateDepart()
+            );
+            reservationProducer.sendReservationCompleted(event);
+        }
+
         return Mapper.toReservationResponse(reservation);
     }
-
     private Reservation chercher(Long id) {
         return reservationRepository.findById(id)
                 .orElseThrow(() -> new RessourceIntrouvableException("Réservation introuvable : " + id));
