@@ -1,16 +1,21 @@
-
 package tn.esprit.prestations.controller;
 
 import tn.esprit.prestations.dto.ReservationPrestationDTO;
+import tn.esprit.prestations.dto.ReservationResponse;
+import tn.esprit.prestations.dto.ReservationPrestationDetailResponse;
+
 import tn.esprit.prestations.service.ReservationPrestationService;
+import tn.esprit.prestations.feignClient.ReservationClient;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.AllArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,16 +24,46 @@ import java.util.List;
 @RequestMapping("/api/reservations-prestations")
 @CrossOrigin(origins = "*")
 @AllArgsConstructor
-@Tag(name = "Réservations de prestations",
-        description = "Gestion des réservations des prestations touristiques")
+@Tag(
+        name = "Réservations de prestations",
+        description = "Gestion sécurisée des réservations "
+                + "des prestations touristiques"
+)
 public class ReservationPrestationController {
 
     private final ReservationPrestationService reservationService;
+    private final ReservationClient reservationClient;
 
-    // Ajouter une réservation
+    // =====================================================
+    // Communication synchrone avec MS2 via OpenFeign
+    // =====================================================
+
+    @Operation(
+            summary = "Récupérer une réservation de séjour via OpenFeign",
+            description = "Communication synchrone entre MS3 et MS2"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Réservation de séjour récupérée avec succès"
+    )
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/sejour/{id}")
+    public ReservationResponse getReservationSejour(
+            @PathVariable("id") Long id) {
+
+        return reservationClient.findById(id);
+    }
+
+    // =====================================================
+    // Ajouter une reservation
+    // =====================================================
+
     @Operation(summary = "Ajouter une réservation de prestation")
-    @ApiResponse(responseCode = "201",
-            description = "Réservation créée avec succès")
+    @ApiResponse(
+            responseCode = "201",
+            description = "Réservation créée avec succès"
+    )
+    @PreAuthorize("hasRole('VOYAGEUR')")
     @PostMapping
     public ResponseEntity<ReservationPrestationDTO> ajouter(
             @RequestBody ReservationPrestationDTO dto) {
@@ -37,51 +72,152 @@ public class ReservationPrestationController {
                 .body(reservationService.ajouterReservation(dto));
     }
 
-    // Afficher toutes les réservations
+    // =====================================================
+    // Afficher toutes les reservations
+    // =====================================================
+
     @Operation(summary = "Afficher toutes les réservations")
-    @ApiResponse(responseCode = "200",
-            description = "Liste des réservations récupérée")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Liste des réservations récupérée"
+    )
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
-    public ResponseEntity<List<ReservationPrestationDTO>> afficherToutes() {
+    public ResponseEntity<List<ReservationPrestationDTO>>
+    afficherToutes() {
 
         return ResponseEntity.ok(
                 reservationService.afficherReservations());
     }
 
-    // Afficher une réservation par ID
+    // =====================================================
+    // Afficher une reservation par ID
+    // =====================================================
+
     @Operation(summary = "Afficher une réservation par ID")
-    @ApiResponse(responseCode = "200",
-            description = "Réservation trouvée")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Réservation trouvée"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<ReservationPrestationDTO> afficherParId(
-            @PathVariable Long id) {
+            @PathVariable("id") Long id) {
 
         return ResponseEntity.ok(
                 reservationService.afficherReservationParId(id));
     }
 
-    // Modifier une réservation
+    // =====================================================
+    // Modifier une reservation
+    // =====================================================
+
     @Operation(summary = "Modifier une réservation")
-    @ApiResponse(responseCode = "200",
-            description = "Réservation modifiée avec succès")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Réservation modifiée avec succès"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
     @PutMapping("/{id}")
     public ResponseEntity<ReservationPrestationDTO> modifier(
-            @PathVariable Long id,
+            @PathVariable("id") Long id,
             @RequestBody ReservationPrestationDTO dto) {
 
         return ResponseEntity.ok(
                 reservationService.modifierReservation(id, dto));
     }
 
-    // Supprimer une réservation
-    @Operation(summary = "Supprimer une réservation")
-    @ApiResponse(responseCode = "204",
-            description = "Réservation supprimée avec succès")
+    // =====================================================
+    // Supprimer definitivement une reservation
+    // =====================================================
+
+    @Operation(summary = "Supprimer définitivement une réservation")
+    @ApiResponse(
+            responseCode = "204",
+            description = "Réservation supprimée avec succès"
+    )
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimer(@PathVariable Long id) {
+    public ResponseEntity<Void> supprimer(
+            @PathVariable("id") Long id) {
 
         reservationService.supprimerReservation(id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    // =====================================================
+    // Composition des API MS3 et MS2
+    // =====================================================
+
+    @Operation(
+            summary = "Afficher le détail enrichi d'une réservation"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
+    @GetMapping("/{id}/detail")
+    public ReservationPrestationDetailResponse afficherDetail(
+            @PathVariable("id") Long id) {
+
+        return reservationService.afficherDetail(id);
+    }
+
+    // =====================================================
+    // Filtrer par voyageur
+    // =====================================================
+
+    @Operation(
+            summary = "Afficher les réservations d'un voyageur"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
+    @GetMapping("/par-voyageur/{voyageurId}")
+    public List<ReservationPrestationDTO> afficherParVoyageur(
+            @PathVariable("voyageurId") String voyageurId) {
+
+        return reservationService.afficherParVoyageur(voyageurId);
+    }
+
+    // =====================================================
+    // Filtrer par sejour
+    // =====================================================
+
+    @Operation(
+            summary = "Afficher les réservations d'un séjour"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
+    @GetMapping("/par-sejour/{sejourId}")
+    public List<ReservationPrestationDTO> afficherParSejour(
+            @PathVariable("sejourId") Long sejourId) {
+
+        return reservationService.afficherParSejour(sejourId);
+    }
+
+    // =====================================================
+    // Annuler une reservation sans suppression
+    // =====================================================
+
+    @Operation(
+            summary = "Annuler une réservation de prestation",
+            description = "Le voyageur peut annuler sa propre "
+                    + "réservation sans la supprimer"
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "Réservation annulée avec succès"
+    )
+    @ApiResponse(
+            responseCode = "403",
+            description = "Cette réservation ne vous appartient pas"
+    )
+    @ApiResponse(
+            responseCode = "409",
+            description = "La réservation ne peut pas être annulée"
+    )
+    @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
+    @PatchMapping("/{id}/annuler")
+    public ResponseEntity<ReservationPrestationDTO> annuler(
+            @PathVariable("id") Long id) {
+
+        return ResponseEntity.ok(
+                reservationService.annulerReservation(id));
     }
 }

@@ -16,6 +16,7 @@ public class ReservationPrestationMapper {
         return new ReservationPrestationDTO(
                 reservation.getId(),
                 reservation.getVoyageurId(),
+                reservation.getReservationSejourId(),
                 reservation.getNombrePlaces(),
                 reservation.getDateReservation(),
                 reservation.getStatut() != null
@@ -36,6 +37,7 @@ public class ReservationPrestationMapper {
 
         reservation.setId(dto.getId());
         reservation.setVoyageurId(dto.getVoyageurId());
+        reservation.setReservationSejourId(dto.getReservationSejourId());
         reservation.setNombrePlaces(dto.getNombrePlaces());
         reservation.setDateReservation(dto.getDateReservation());
 
