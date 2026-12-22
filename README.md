@@ -108,7 +108,7 @@ MarhbaBiik/
 | Membre | Microservice |
 |---|---|
 | À Islem Khiari | MS1 — Hébergements |
-| À Moataez Guider | MS2 — Réservations de séjour |
+| À Moetez Guider | MS2 — Réservations de séjour |
 | À Yassmine Saidi | MS3 — Prestations et événements |
 | À Mariem Samaali | MS4 — Avis |
 | Travail collectif | MS5 — Recommandation intelligente |

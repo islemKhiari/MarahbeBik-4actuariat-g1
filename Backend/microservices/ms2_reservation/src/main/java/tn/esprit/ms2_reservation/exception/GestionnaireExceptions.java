@@ -1,9 +1,11 @@
 package tn.esprit.ms2_reservation.exception;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -14,7 +16,11 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GestionnaireExceptions {
 
-    public record Erreur(int statut, String message, LocalDateTime date) {}
+    @Schema(name = "Erreur", description = "Corps de réponse en cas d'erreur")
+    public record Erreur(
+            @Schema(description = "Code HTTP", example = "404") int statut,
+            @Schema(description = "Description de l'erreur", example = "Réservation introuvable : 42") String message,
+            @Schema(description = "Date et heure de l'erreur") LocalDateTime date) {}
 
     @ExceptionHandler(RessourceIntrouvableException.class)
     public ResponseEntity<Erreur> introuvable(RessourceIntrouvableException e) {
@@ -51,6 +57,12 @@ public class GestionnaireExceptions {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Erreur> typeInvalide(MethodArgumentTypeMismatchException e) {
         return reponse(HttpStatus.BAD_REQUEST, "Valeur invalide pour : " + e.getName());
+    }
+
+    // Paramètre d'URL obligatoire absent (ex : chambreId) : même format d'erreur que les autres cas
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Erreur> parametreManquant(MissingServletRequestParameterException e) {
+        return reponse(HttpStatus.BAD_REQUEST, "Paramètre obligatoire manquant : " + e.getParameterName());
     }
 
     private ResponseEntity<Erreur> reponse(HttpStatus statut, String message) {

@@ -35,10 +35,14 @@ public class BlocDisponibiliteService {
         boolean disponible = estDisponible(chambreId, arrivee, depart);
         return new DisponibiliteResponse(chambreId, arrivee, depart, disponible);
     }
+    public void verrouillerChambre(Long chambreId) {
+        blocRepository.verrouillerChambre(chambreId);
+    }
 
     // Blocage manuel par l'hôte (maintenance, indisponibilité...)
     public BlocResponse creerManuel(BlocRequest request) {
         verifierPeriode(request.dateDebut(), request.dateFin());
+        verrouillerChambre(request.identifiantChambre());   // ajout
         if (!estDisponible(request.identifiantChambre(), request.dateDebut(), request.dateFin())) {
             throw new RequeteInvalideException("La chambre est déjà occupée sur cette période");
         }

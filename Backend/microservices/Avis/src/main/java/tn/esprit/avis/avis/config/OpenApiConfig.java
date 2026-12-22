@@ -21,6 +21,12 @@ public class OpenApiConfig {
                         .version("1.0.0")
                         .description("API REST pour la gestion des avis, notes, réservations éligibles et signalements (MarahbeBik).")
                         .contact(new Contact().name("Maryem Samaali")))
-                .servers(List.of(new Server().url("http://localhost:" + port).description("Local")));
+                .servers(List.of(
+                        new Server()
+                                .url("http://localhost:8089")
+                                .description("API Gateway"),
+                        new Server()
+                                .url("http://localhost:" + port)
+                                .description("Local")));
     }
 }
