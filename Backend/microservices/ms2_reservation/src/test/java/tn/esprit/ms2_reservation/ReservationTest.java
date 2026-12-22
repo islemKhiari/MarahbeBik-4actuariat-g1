@@ -77,15 +77,27 @@ class ReservationTest {
 
     @Test
     void terminerUnSejourCommenceFonctionne() {
-        Reservation r = reservation(LocalDate.now(ZoneOffset.UTC).minusDays(1), 48, 50);
+        Reservation r = reservation(
+                LocalDate.now(ZoneOffset.UTC).minusDays(4),
+                48,
+                50
+        );
+
         r.terminer();
+
         assertEquals(StatutReservation.TERMINEE, r.getStatut());
     }
 
     @Test
     void annulerUneReservationTermineeEstRefuse() {
-        Reservation r = reservation(LocalDate.now(ZoneOffset.UTC).minusDays(1), 48, 50);
+        Reservation r = reservation(
+                LocalDate.now(ZoneOffset.UTC).minusDays(4),
+                48,
+                50
+        );
+
         r.terminer();
+
         assertThrows(RequeteInvalideException.class, r::annuler);
     }
 }

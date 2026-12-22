@@ -15,9 +15,8 @@ import tn.esprit.ms2_reservation.dto.ReservationRequest;
 import tn.esprit.ms2_reservation.dto.ReservationResponse;
 import tn.esprit.ms2_reservation.entity.StatutReservation;
 import tn.esprit.ms2_reservation.service.ReservationService;
-
+import org.springframework.security.core.Authentication;
 import java.util.List;
-
 @RestController
 @RequestMapping("/api/reservations")
 @RequiredArgsConstructor
@@ -35,10 +34,13 @@ public class ReservationController {
             description = "Valeur de statut invalide (CONFIRMEE, ANNULEE ou TERMINEE)")
     @GetMapping
     public List<ReservationResponse> lister(
-            @Parameter(description = "Identifiant du voyageur (Keycloak)") @RequestParam(required = false) String voyageurId,
-            @Parameter(description = "Identifiant de l'hôte (Keycloak)") @RequestParam(required = false) String hoteId,
-            @Parameter(description = "Statut de la réservation") @RequestParam(required = false) StatutReservation statut) {
-        return reservationService.lister(voyageurId, hoteId, statut);
+            @RequestParam(required = false) String voyageurId,
+            @RequestParam(required = false) String hoteId,
+            @RequestParam(required = false) StatutReservation statut,
+            Authentication authentication) {
+
+        return reservationService.lister(
+                voyageurId, hoteId, statut, authentication);
     }
 
     // Sera aussi appelé par MS3 (OpenFeign) pour vérifier un séjour
@@ -50,8 +52,10 @@ public class ReservationController {
             description = "Réservation introuvable")
     @GetMapping("/{id}")
     public ReservationResponse trouver(
-            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id) {
-        return reservationService.trouver(id);
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        return reservationService.trouver(id, authentication);
     }
 
     @Operation(summary = "Afficher le port de l'instance",
@@ -76,8 +80,8 @@ public class ReservationController {
     @ApiResponse(responseCode = "503",
             description = "Service hébergement (MS1) indisponible")
     @PostMapping
-    public ResponseEntity<ReservationResponse> creer(@Valid @RequestBody ReservationRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.creer(request));
+    public ResponseEntity<ReservationResponse> creer(@Valid @RequestBody ReservationRequest request,Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(reservationService.creer(request,authentication.getName()));
     }
 
     @Operation(summary = "Annuler une réservation",
@@ -90,9 +94,11 @@ public class ReservationController {
             description = "Réservation introuvable")
     @PostMapping("/{id}/annuler")
     public ReservationResponse annuler(
-            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id,
-            @Valid @RequestBody ChangementStatutRequest request) {
-        return reservationService.annuler(id, request);
+            @PathVariable Long id,
+            @Valid @RequestBody ChangementStatutRequest request,
+            Authentication authentication) {
+
+        return reservationService.annuler(id, request, authentication);
     }
 
     @Operation(summary = "Terminer une réservation",
@@ -105,8 +111,10 @@ public class ReservationController {
             description = "Réservation introuvable")
     @PostMapping("/{id}/terminer")
     public ReservationResponse terminer(
-            @Parameter(description = "Identifiant de la réservation", example = "1") @PathVariable Long id,
-            @Valid @RequestBody ChangementStatutRequest request) {
-        return reservationService.terminer(id, request);
+            @PathVariable Long id,
+            @Valid @RequestBody ChangementStatutRequest request,
+            Authentication authentication) {
+
+        return reservationService.terminer(id, request, authentication);
     }
 }

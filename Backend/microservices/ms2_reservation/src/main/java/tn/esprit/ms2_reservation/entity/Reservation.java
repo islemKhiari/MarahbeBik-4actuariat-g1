@@ -98,9 +98,13 @@ public class Reservation {
     // CONFIRMEE -> TERMINEE ; possible une fois le séjour commencé
     public void terminer() {
         exigerConfirmee("terminée");
-        if (LocalDate.now(ZoneOffset.UTC).isBefore(dateArrivee)) {
-            throw new RequeteInvalideException("Le séjour n'a pas encore commencé");
+
+        if (LocalDate.now(ZoneOffset.UTC).isBefore(dateDepart)) {
+            throw new RequeteInvalideException(
+                    "Le séjour n'a pas encore commencé"
+            );
         }
+
         this.statut = StatutReservation.TERMINEE;
     }
 

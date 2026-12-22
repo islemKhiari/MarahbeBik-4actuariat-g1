@@ -2,7 +2,7 @@ package tn.esprit.ms2_reservation.service;
 
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
-
+import tn.esprit.ms2_reservation.event.SejourTermineEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +21,9 @@ import tn.esprit.ms2_reservation.entity.Reservation;
 import tn.esprit.ms2_reservation.entity.StatutReservation;
 
 import tn.esprit.ms2_reservation.event.ReservationAnnuleeEvent;
-
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.access.AccessDeniedException;
 import tn.esprit.ms2_reservation.exception.RequeteInvalideException;
 import tn.esprit.ms2_reservation.exception.RessourceIntrouvableException;
 import tn.esprit.ms2_reservation.exception.ServiceIndisponibleException;
@@ -37,7 +39,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -56,45 +57,62 @@ public class ReservationService {
     public List<ReservationResponse> lister(
             String voyageurId,
             String hoteId,
-            StatutReservation statut) {
+            StatutReservation statut,
+            Authentication authentication) {
+
+        String username = authentication.getName();
 
         List<Reservation> reservations;
 
-        if (voyageurId != null) {
+        if (estAdmin(authentication)) {
 
-            reservations =
-                    reservationRepository.findByIdentifiantVoyageur(
-                            voyageurId);
+            if (voyageurId != null) {
+                reservations = reservationRepository
+                        .findByIdentifiantVoyageur(voyageurId);
+            } else if (hoteId != null) {
+                reservations = reservationRepository
+                        .findByIdentifiantHote(hoteId);
+            } else {
+                reservations = reservationRepository.findAll();
+            }
 
-        } else if (hoteId != null) {
+            if (voyageurId != null && hoteId != null) {
+                reservations = reservations.stream()
+                        .filter(r -> Objects.equals(
+                                r.getIdentifiantHote(), hoteId))
+                        .toList();
+            }
 
-            reservations =
-                    reservationRepository.findByIdentifiantHote(
-                            hoteId);
+        } else if (aRole(authentication, "VOYAGEUR")) {
+
+            reservations = reservationRepository
+                    .findByIdentifiantVoyageur(username);
+
+        } else if (aRole(authentication, "HOTE")) {
+
+            reservations = reservationRepository
+                    .findByIdentifiantHote(username);
 
         } else {
-
-            reservations = reservationRepository.findAll();
+            throw new AccessDeniedException("Accès refusé");
         }
 
         return reservations.stream()
-                .filter(r -> hoteId == null
-                        || r.getIdentifiantHote().equals(hoteId))
-                .filter(r -> statut == null
-                        || r.getStatut() == statut)
+                .filter(r -> statut == null || r.getStatut() == statut)
                 .map(Mapper::toReservationResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public ReservationResponse trouver(Long id) {
-
-        return Mapper.toReservationResponse(chercher(id));
+    public ReservationResponse trouver(Long id, Authentication authentication) {
+        Reservation reservation = chercher(id);
+        verifierAccesReservation(reservation, authentication);
+        return Mapper.toReservationResponse(reservation);
     }
 
     // CREATE : verifier MS1 et reserver la chambre
     public ReservationResponse creer(
-            ReservationRequest request) {
+            ReservationRequest request,String voyageurConnecte) {
 
         if (request.dateArrivee().isBefore(
                 LocalDate.now(ZoneOffset.UTC))) {
@@ -153,7 +171,7 @@ public class ReservationService {
         reservation.setIdentifiantChambre(chambre.id());
 
         reservation.setIdentifiantVoyageur(
-                request.identifiantVoyageur());
+                voyageurConnecte);
 
         reservation.setIdentifiantHote(
                 maison.proprietaireId());
@@ -182,7 +200,7 @@ public class ReservationService {
                 ligneHistorique(
                         null,
                         StatutReservation.CONFIRMEE,
-                        request.identifiantVoyageur(),
+                        voyageurConnecte,
                         "Creation de la reservation"));
 
         Reservation enregistree =
@@ -196,47 +214,50 @@ public class ReservationService {
 
         return Mapper.toReservationResponse(enregistree);
     }
+    private Reservation chercherAvecVerrou(Long id) {
+        return reservationRepository.trouverParIdAvecVerrou(id)
+                .orElseThrow(() ->
+                        new RessourceIntrouvableException(
+                                "Reservation introuvable : " + id
+                        ));
+    }
 
     // CONFIRMEE -> ANNULEE
     // Calcul de penalite, liberation de chambre
     // et communication asynchrone avec MS3
     public ReservationResponse annuler(
             Long id,
-            ChangementStatutRequest request) {
+            ChangementStatutRequest request,
+            Authentication authentication) {
 
-        Reservation reservation = chercher(id);
+        if (!estAdmin(authentication) && !aRole(authentication, "VOYAGEUR")) {
+            throw new AccessDeniedException("Seul le voyageur peut annuler cette réservation");
+        }
 
-        StatutReservation ancien =
-                reservation.getStatut();
+        Reservation reservation = chercherAvecVerrou(id);
+        verifierAccesReservation(reservation, authentication);
 
-        // Annulation du sejour
+        StatutReservation ancien = reservation.getStatut();
+
         reservation.annuler();
 
-        // Historique
         reservation.ajouterHistorique(
                 ligneHistorique(
                         ancien,
                         reservation.getStatut(),
-                        request.modifiePar(),
+                        authentication.getName(),
                         request.motif()));
 
-        // Liberer la chambre
         blocService.libererPourReservation(id);
 
-        // ==================================
-        // RABBITMQ : EVENEMENT D'ANNULATION
-        // ==================================
+        ReservationAnnuleeEvent event = new ReservationAnnuleeEvent(
+                UUID.randomUUID().toString(),
+                "SEJOUR_ANNULE",
+                reservation.getIdentifiant(),
+                reservation.getIdentifiantHebergement(),
+                reservation.getIdentifiantVoyageur()
+        );
 
-        ReservationAnnuleeEvent event =
-                new ReservationAnnuleeEvent(
-                        UUID.randomUUID().toString(),
-                        "SEJOUR_ANNULE",
-                        reservation.getIdentifiant(),
-                        reservation.getIdentifiantHebergement(),
-                        reservation.getIdentifiantVoyageur()
-                );
-
-        // Le Producer publiera apres le commit
         eventPublisher.publishEvent(event);
 
         return Mapper.toReservationResponse(reservation);
@@ -245,12 +266,19 @@ public class ReservationService {
     // CONFIRMEE -> TERMINEE
     public ReservationResponse terminer(
             Long id,
-            ChangementStatutRequest request) {
+            ChangementStatutRequest request,
+            Authentication authentication) {
 
-        Reservation reservation = chercher(id);
+        if (!estAdmin(authentication) && !aRole(authentication, "HOTE")) {
+            throw new AccessDeniedException(
+                    "Seul l'hôte peut terminer cette réservation");
+        }
 
-        StatutReservation ancien =
-                reservation.getStatut();
+        Reservation reservation = chercherAvecVerrou(id);
+
+        verifierAccesReservation(reservation, authentication);
+
+        StatutReservation ancien = reservation.getStatut();
 
         reservation.terminer();
 
@@ -258,8 +286,18 @@ public class ReservationService {
                 ligneHistorique(
                         ancien,
                         reservation.getStatut(),
-                        request.modifiePar(),
+                        authentication.getName(),
                         request.motif()));
+
+        SejourTermineEvent event = new SejourTermineEvent(
+                UUID.randomUUID().toString(),
+                "SEJOUR_TERMINE",
+                reservation.getIdentifiant(),
+                reservation.getIdentifiantHebergement(),
+                reservation.getIdentifiantVoyageur()
+        );
+
+        eventPublisher.publishEvent(event);
 
         return Mapper.toReservationResponse(reservation);
     }
@@ -333,5 +371,38 @@ public class ReservationService {
         ligne.setMotif(motif);
 
         return ligne;
+    }
+    private boolean aRole(Authentication authentication, String role) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(authority -> authority.equals("ROLE_" + role));
+    }
+
+    private boolean estAdmin(Authentication authentication) {
+        return aRole(authentication, "ADMIN");
+    }
+
+    private void verifierAccesReservation(
+            Reservation reservation,
+            Authentication authentication) {
+
+        if (estAdmin(authentication)) {
+            return;
+        }
+
+        String username = authentication.getName();
+
+        if (aRole(authentication, "VOYAGEUR")
+                && Objects.equals(reservation.getIdentifiantVoyageur(), username)) {
+            return;
+        }
+
+        if (aRole(authentication, "HOTE")
+                && Objects.equals(reservation.getIdentifiantHote(), username)) {
+            return;
+        }
+
+        throw new AccessDeniedException(
+                "Vous n'avez pas accès à cette réservation");
     }
 }

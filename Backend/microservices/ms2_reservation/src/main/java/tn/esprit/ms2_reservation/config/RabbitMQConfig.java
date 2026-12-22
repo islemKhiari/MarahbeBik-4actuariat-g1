@@ -15,6 +15,9 @@ public class RabbitMQConfig {
 
     public static final String ROUTING_KEY =
             "sejour.annule";
+    
+    public static final String ROUTING_KEY_TERMINE =
+            "sejour.termine";
 
     public static final String DLX =
             "marhbabiik.dlx";
