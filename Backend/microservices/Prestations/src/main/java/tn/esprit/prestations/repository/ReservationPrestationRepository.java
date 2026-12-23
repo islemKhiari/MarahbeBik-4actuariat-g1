@@ -31,6 +31,10 @@ public interface ReservationPrestationRepository
     List<ReservationPrestation> findByVoyageurId(
             String voyageurId);
 
+    // Rechercher les réservations associées à un hébergement (maison)
+    List<ReservationPrestation> findByPrestation_HebergementId(
+            Long hebergementId);
+
     // Rechercher les réservations d'une prestation
     List<ReservationPrestation> findByPrestation_Id(
             Long prestationId);

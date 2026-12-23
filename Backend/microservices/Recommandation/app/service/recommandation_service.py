@@ -34,6 +34,12 @@ class RecommandationService:
     def delete(self, identifiant):
         self.repository.delete(self._get(identifiant))
         self.db.commit()
+    def delete_by_hebergement_id(self, hebergement_id):
+        recommandations = self.repository.find_by_hebergement_id(hebergement_id)
+        for rec in recommandations:
+            self.repository.delete(rec)
+        self.db.commit()
+        return len(recommandations)
     def _get(self, identifiant):
         entity = self.repository.find_by_id(identifiant)
         if entity is None:

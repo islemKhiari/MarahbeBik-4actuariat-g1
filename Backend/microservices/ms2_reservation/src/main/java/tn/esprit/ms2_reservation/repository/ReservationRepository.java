@@ -16,6 +16,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByIdentifiantHote(String identifiantHote);
 
+    List<Reservation> findByIdentifiantHebergement(Long identifiantHebergement);
+
     List<Reservation> findByIdentifiantChambre(Long identifiantChambre);
 
     boolean existsByPolitiqueAnnulationIdentifiant(Long politiqueId);

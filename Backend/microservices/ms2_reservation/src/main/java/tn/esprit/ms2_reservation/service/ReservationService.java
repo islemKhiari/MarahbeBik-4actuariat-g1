@@ -24,6 +24,7 @@ import tn.esprit.ms2_reservation.entity.HistoriqueStatut;
 import tn.esprit.ms2_reservation.entity.Reservation;
 import tn.esprit.ms2_reservation.entity.StatutReservation;
 
+import tn.esprit.ms2_reservation.event.HebergementSupprimeEvent;
 import tn.esprit.ms2_reservation.event.ReservationAnnuleeEvent;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -462,5 +463,43 @@ public class ReservationService {
 
         throw new AccessDeniedException(
                 "Vous n'avez pas accès à cette réservation");
+    }
+
+    // ==========================================
+    // ANNULATION AUTOMATIQUE (MS1 -> MS2)
+    // ==========================================
+
+    @Transactional
+    public int annulerReservationsPourHebergementSupprime(HebergementSupprimeEvent event) {
+
+        // Aucun JWT requis pour le consommateur RabbitMQ
+        List<Reservation> reservations = "CHAMBRE_SUPPRIMEE".equals(event.eventType())
+                ? reservationRepository.findByIdentifiantChambre(event.chambreId())
+                : reservationRepository.findByIdentifiantHebergement(event.maisonId());
+
+        String motif = "CHAMBRE_SUPPRIMEE".equals(event.eventType())
+                ? "Chambre supprimée dans MS1 (id=" + event.chambreId() + ")"
+                : "Maison supprimée dans MS1 (id=" + event.maisonId() + ")";
+
+        int compteur = 0;
+
+        for (Reservation reservation : reservations) {
+
+            if (reservation.getStatut() != StatutReservation.CONFIRMEE) {
+                continue;
+            }
+
+            StatutReservation ancien = reservation.getStatut();
+            reservation.setStatut(StatutReservation.ANNULEE);
+            reservation.setDateAnnulation(Instant.now());
+            reservation.setMontantPenalite(BigDecimal.ZERO.setScale(2));
+            reservation.ajouterHistorique(
+                    ligneHistorique(ancien, StatutReservation.ANNULEE, "system-ms1", motif));
+
+            blocService.libererPourReservation(reservation.getIdentifiant());
+            compteur++;
+        }
+
+        return compteur;
     }
 }
