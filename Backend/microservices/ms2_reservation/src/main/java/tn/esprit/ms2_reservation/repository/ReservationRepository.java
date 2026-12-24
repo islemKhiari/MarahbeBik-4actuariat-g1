@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tn.esprit.ms2_reservation.entity.Reservation;
+import tn.esprit.ms2_reservation.entity.StatutReservation;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findByIdentifiantHebergement(Long identifiantHebergement);
 
     List<Reservation> findByIdentifiantChambre(Long identifiantChambre);
+
+    boolean existsByIdentifiantHebergementAndStatut(Long identifiantHebergement, StatutReservation statut);
+
+    boolean existsByIdentifiantChambreAndStatut(Long identifiantChambre, StatutReservation statut);
 
     boolean existsByPolitiqueAnnulationIdentifiant(Long politiqueId);
 

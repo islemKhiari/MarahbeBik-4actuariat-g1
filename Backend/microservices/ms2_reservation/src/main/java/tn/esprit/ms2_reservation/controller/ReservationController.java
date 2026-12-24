@@ -58,6 +58,24 @@ public class ReservationController {
         return reservationService.trouver(id, authentication);
     }
 
+    @Operation(summary = "Vérifier si une maison a des réservations actives",
+            description = "Appelé par MS1 via OpenFeign avant la suppression d'une maison")
+    @ApiResponse(responseCode = "200",
+            description = "true si au moins une réservation CONFIRMEE existe")
+    @GetMapping("/maison/{maisonId}/actives")
+    public boolean aReservationsActivesPourMaison(@PathVariable Long maisonId) {
+        return reservationService.aReservationsActivesPourMaison(maisonId);
+    }
+
+    @Operation(summary = "Vérifier si une chambre a des réservations actives",
+            description = "Appelé par MS1 via OpenFeign avant la suppression d'une chambre")
+    @ApiResponse(responseCode = "200",
+            description = "true si au moins une réservation CONFIRMEE existe")
+    @GetMapping("/chambre/{chambreId}/actives")
+    public boolean aReservationsActivesPourChambre(@PathVariable Long chambreId) {
+        return reservationService.aReservationsActivesPourChambre(chambreId);
+    }
+
     @Operation(summary = "Afficher le port de l'instance",
             description = "Permet d'identifier l'instance sélectionnée par la Gateway (test du load balancing)")
     @ApiResponse(responseCode = "200",

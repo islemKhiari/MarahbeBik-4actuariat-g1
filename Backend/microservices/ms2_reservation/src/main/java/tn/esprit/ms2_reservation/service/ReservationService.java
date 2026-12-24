@@ -466,6 +466,22 @@ public class ReservationService {
     }
 
     // ==========================================
+    // VERIFICATION RESERVATIONS ACTIVES (MS1 -> MS2)
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public boolean aReservationsActivesPourMaison(Long maisonId) {
+        return reservationRepository.existsByIdentifiantHebergementAndStatut(
+                maisonId, StatutReservation.CONFIRMEE);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean aReservationsActivesPourChambre(Long chambreId) {
+        return reservationRepository.existsByIdentifiantChambreAndStatut(
+                chambreId, StatutReservation.CONFIRMEE);
+    }
+
+    // ==========================================
     // ANNULATION AUTOMATIQUE (MS1 -> MS2)
     // ==========================================
 

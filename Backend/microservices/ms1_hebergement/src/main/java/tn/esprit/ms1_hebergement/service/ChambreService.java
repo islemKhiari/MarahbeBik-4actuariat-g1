@@ -64,13 +64,14 @@ public class ChambreService {
         return Mapper.toChambreResponse(chambre);
     }
 
-    // DELETE : publie CHAMBRE_SUPPRIMEE après commit
+    // DELETE : vérifie d'abord les réservations actives (MS2), supprime et publie CHAMBRE_SUPPRIMEE après commit
     public void supprimer(Long id) {
         Chambre chambre = chercher(id);
         maisonService.verifierProprietaire(chambre.getMaison());
         // Lire les IDs AVANT retirerChambre(chambre) qui met maison à null
         Long maisonId = chambre.getMaison().getId();
         Long chambreId = chambre.getId();
+        maisonService.verifierAucuneReservationActiveChambre(chambreId);
 
         // orphanRemoval=true sur MaisonHote.chambres : la retirer de la maison la supprime en base
         chambre.getMaison().retirerChambre(chambre);

@@ -1,5 +1,6 @@
 package tn.esprit.ms1_hebergement.service;
 
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import tn.esprit.ms1_hebergement.client.ReservationClient;
 import tn.esprit.ms1_hebergement.dto.MaisonRequest;
 import tn.esprit.ms1_hebergement.dto.MaisonResponse;
 import tn.esprit.ms1_hebergement.entity.MaisonHote;
@@ -26,6 +28,7 @@ import java.util.List;
 public class MaisonService {
 
     private final MaisonRepository maisonRepository;
+    private final ReservationClient reservationClient;
     private final ApplicationEventPublisher eventPublisher;
 
     // READ : toutes les maisons, ou recherche avec filtres optionnels
@@ -68,11 +71,12 @@ public class MaisonService {
         return Mapper.toMaisonResponse(maison);
     }
 
-    // DELETE : supprime aussi ses chambres (cascade) et publie MAISON_SUPPRIMEE après commit
+    // DELETE : vérifie d'abord les réservations actives (MS2), supprime (cascade) et publie MAISON_SUPPRIMEE après commit
     public void supprimer(Long id) {
         MaisonHote maison = chercher(id);
         verifierProprietaire(maison);
         Long maisonId = maison.getId();
+        verifierAucuneReservationActiveMaison(maisonId);
         maisonRepository.delete(maison);
 
         eventPublisher.publishEvent(HebergementSupprimeEvent.maison(maisonId));
@@ -102,6 +106,38 @@ public class MaisonService {
                 || maison.getProprietaireId() == null
                 || !username.equalsIgnoreCase(maison.getProprietaireId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cet hébergement ne vous appartient pas");
+        }
+    }
+
+    // Communication synchrone MS1 -> MS2 : interdit la suppression s'il reste des réservations actives
+    public void verifierAucuneReservationActiveMaison(Long maisonId) {
+        try {
+            if (reservationClient.aReservationsActivesPourMaison(maisonId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Impossible de supprimer la maison : elle possède des réservations actives");
+            }
+        } catch (FeignException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Microservice réservation indisponible",
+                    e);
+        }
+    }
+
+    // Utilisé par ChambreService : interdit la suppression d'une chambre ayant des réservations actives
+    public void verifierAucuneReservationActiveChambre(Long chambreId) {
+        try {
+            if (reservationClient.aReservationsActivesPourChambre(chambreId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Impossible de supprimer la chambre : elle possède des réservations actives");
+            }
+        } catch (FeignException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Microservice réservation indisponible",
+                    e);
         }
     }
 
