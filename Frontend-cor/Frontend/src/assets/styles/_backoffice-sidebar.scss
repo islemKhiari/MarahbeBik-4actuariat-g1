@@ -1,0 +1,8 @@
+@use 'sass:meta';
+
+// Partials CoreUI Sidebar — strictement isolés sous .marhbabik-backoffice (lazy-loadé)
+.marhbabik-backoffice {
+  @include meta.load-css('@coreui/coreui/scss/sidebar/sidebar');
+  @include meta.load-css('@coreui/coreui/scss/sidebar/sidebar-nav');
+  @include meta.load-css('@coreui/coreui/scss/sidebar/sidebar-narrow');
+}

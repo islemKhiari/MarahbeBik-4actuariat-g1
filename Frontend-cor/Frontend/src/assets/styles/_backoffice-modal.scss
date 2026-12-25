@@ -1,0 +1,8 @@
+@use 'sass:meta';
+
+// Partials CoreUI Modal / Close / Icon — strictement isolés sous .marhbabik-backoffice (lazy-loadé)
+.marhbabik-backoffice {
+  @include meta.load-css('@coreui/coreui/scss/icon');
+  @include meta.load-css('@coreui/coreui/scss/close');
+  @include meta.load-css('@coreui/coreui/scss/modal');
+}
