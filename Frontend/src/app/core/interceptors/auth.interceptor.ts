@@ -38,11 +38,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             auth.login(router.url);
           } else if (error.status === 403) {
             notification.error(
-              'Votre compte ne permet pas cette action.'
+              'Accès refusé : votre compte ne dispose pas des droits pour cette action.'
             );
-          } else if (error.status === 503 && error.error?.fallback) {
+          } else if (error.status === 400) {
+            const msg = typeof error.error?.message === 'string' && error.error.message.trim()
+              ? error.error.message
+              : 'Requête invalide. Vérifiez les informations saisies.';
+            notification.error(msg);
+          } else if (error.status === 503 || error.error?.fallback) {
             notification.warning(
               'Service momentanément indisponible. Réessayez dans un instant.'
+            );
+          } else if (error.status >= 500) {
+            notification.error(
+              'Erreur interne du serveur. Veuillez réessayer plus tard.'
             );
           }
           return throwError(() => error);

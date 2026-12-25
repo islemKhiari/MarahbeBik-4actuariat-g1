@@ -43,13 +43,8 @@ export function roleGuard(allowedRoles: AppRole[]): CanActivateFn {
       return true;
     }
 
-    // Rediriger les comptes sans accès vers leur propre espace.
-    if (auth.isHote()) return router.createUrlTree(['/hote/prestations']);
-    if (auth.isHoteOrAdminOnly()) {
-      return router.createUrlTree(['/espace-bientot']);
-    }
-
-    notification.error('Cette page est réservée à un autre type de compte.');
+    // L'utilisateur est connecté mais n'a pas le rôle requis : afficher 403 Accès refusé
+    notification.error('Accès refusé : cette interface est réservée à un autre rôle.');
     return router.createUrlTree(['/acces-refuse']);
   };
 }

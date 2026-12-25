@@ -124,4 +124,12 @@ export class PrestationService {
   supprimer(id: number) {
     return this.http.delete<void>(`${this.baseUrl}/prestations/${id}`);
   }
+
+  listerToutesReservationsPrestations(): Observable<ReservationPrestationDTO[]> {
+    return this.http.get<ReservationPrestationDTO[]>(`${this.baseUrl}/reservations-prestations`);
+  }
+
+  supprimerReservationPrestation(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/reservations-prestations/${id}`);
+  }
 }

@@ -67,3 +67,17 @@ export interface PolitiqueAnnulationResponse {
   pourcentagePenalite: number;
   active: boolean;
 }
+
+export interface PolitiqueAnnulationRequest {
+  nom: string;
+  delaiGratuitHeures: number;
+  pourcentagePenalite: number;
+  active: boolean;
+}
+
+export interface BlocRequest {
+  identifiantChambre: number;
+  dateDebut: string;
+  dateFin: string;
+  motif: string;
+}

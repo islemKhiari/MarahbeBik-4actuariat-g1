@@ -110,10 +110,31 @@ export class AuthService {
   }
 
   async login(redirectPath?: string): Promise<void> {
+    if (!redirectPath || redirectPath === '/') {
+      sessionStorage.setItem('mb_post_login_redirect', '1');
+    } else {
+      sessionStorage.removeItem('mb_post_login_redirect');
+    }
     const redirectUri = redirectPath
       ? `${window.location.origin}${redirectPath.startsWith('/') ? redirectPath : '/' + redirectPath}`
       : window.location.href;
     await this.keycloak.login({ redirectUri });
+  }
+
+  consumePostLoginRedirect(): boolean {
+    const flag = sessionStorage.getItem('mb_post_login_redirect');
+    if (flag) {
+      sessionStorage.removeItem('mb_post_login_redirect');
+      return true;
+    }
+    return false;
+  }
+
+  getPreferredHomeRoute(): string {
+    const roles = this.profile()?.roles ?? [];
+    if (roles.includes('ADMIN')) return '/admin/dashboard';
+    if (roles.includes('HOTE')) return '/proprietaire/dashboard';
+    return '/';
   }
 
   async register(redirectPath?: string): Promise<void> {

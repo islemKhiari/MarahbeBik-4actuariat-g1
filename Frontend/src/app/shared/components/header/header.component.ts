@@ -80,7 +80,7 @@ export class HeaderComponent {
   }
 
   login(): void {
-    this.auth.login(this.router.url);
+    this.auth.login('/');
   }
 
   register(): void {

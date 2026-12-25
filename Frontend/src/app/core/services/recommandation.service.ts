@@ -54,4 +54,8 @@ export class RecommandationService {
       `${this.baseUrl}/recommandations/${id}`
     );
   }
+
+  supprimerRecommandation(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/recommandations/${id}`);
+  }
 }

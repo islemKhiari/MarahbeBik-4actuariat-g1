@@ -1,0 +1,144 @@
+<app-bo-page-header
+  title="Avis sur mes biens"
+  subtitle="Consultez les retours de vos voyageurs et répondez aux avis laissés sur vos hébergements."
+>
+  <button type="button" class="bo-btn bo-btn--outline" (click)="charger()" [disabled]="loading()">
+    <svg cIcon name="cil-reload" size="sm"></svg>
+    Actualiser
+  </button>
+</app-bo-page-header>
+
+<div class="bo-kpi-grid mb-4">
+  <app-bo-kpi-card
+    label="Avis reçus"
+    [value]="totalAvis()"
+    icon="cil-comment-bubble"
+    tone="primary"
+    [loading]="loading()"
+  />
+  <app-bo-kpi-card
+    label="Note moyenne"
+    [value]="moyenneNotes() + ' / 5'"
+    icon="cil-star"
+    tone="warning"
+    [loading]="loading()"
+  />
+  <app-bo-kpi-card
+    label="En attente de réponse"
+    [value]="avisSansReponse()"
+    icon="cil-envelope-open"
+    tone="accent"
+    [loading]="loading()"
+  />
+</div>
+
+<div class="bo-alert bo-alert--danger mb-4" *ngIf="error()">
+  <svg cIcon name="cil-warning" size="sm"></svg>
+  <span>{{ error() }}</span>
+</div>
+
+<div class="bo-card">
+  <div class="bo-toolbar">
+    <input
+      type="search"
+      class="bo-input"
+      [(ngModel)]="searchTerm"
+      placeholder="Rechercher par voyageur, hébergement ou commentaire…"
+      aria-label="Rechercher un avis"
+    />
+    <select class="bo-select" [(ngModel)]="filterNote" aria-label="Filtrer par note">
+      <option value="">Toutes les notes</option>
+      <option *ngFor="let n of [5, 4, 3, 2, 1]" [value]="n">{{ n }} étoile{{ n > 1 ? 's' : '' }}</option>
+    </select>
+    <select class="bo-select" [(ngModel)]="filterReponse" aria-label="Filtrer par réponse">
+      <option value="">Tous les avis</option>
+      <option value="sans">Sans réponse</option>
+      <option value="repondu">Déjà répondus</option>
+    </select>
+  </div>
+
+  <div class="bo-loading" *ngIf="loading()">
+    <div class="bo-spinner"></div>
+    <span>Chargement des avis sur vos biens…</span>
+  </div>
+
+  <div class="p-4" *ngIf="!loading() && filteredAvis.length === 0">
+    <app-empty-state
+      icon="rate_review"
+      title="Aucun avis pour le moment"
+      message="Les avis publiés par vos voyageurs après leur séjour apparaîtront ici."
+    />
+  </div>
+
+  <div class="bo-avis-list" *ngIf="!loading() && filteredAvis.length > 0">
+    <article class="bo-avis-item" *ngFor="let avis of filteredAvis">
+      <div class="bo-avis-item__top">
+        <div>
+          <div class="bo-cell-strong">{{ getMaisonNom(avis.maisonId) }}</div>
+          <div class="bo-cell-sub">
+            Par <strong>{{ avis.voyageurId }}</strong> · {{ formatDate(avis.dateCreation) }} · Rés. #{{ avis.reservationId }}
+          </div>
+        </div>
+        <div class="bo-avis-item__meta">
+          <app-star-rating [value]="avis.note" [readonly]="true"></app-star-rating>
+          <app-status-badge [status]="avis.statut"></app-status-badge>
+        </div>
+      </div>
+
+      <p class="bo-avis-item__text">{{ avis.commentaire || 'Le voyageur n’a pas laissé de commentaire.' }}</p>
+
+      <!-- Réponse existante -->
+      <div class="bo-owner-reply" *ngIf="avis.reponseContenu">
+        <div class="bo-owner-reply__head">
+          <strong>Votre réponse</strong>
+          <span class="bo-muted" *ngIf="avis.dateReponse">{{ formatDate(avis.dateReponse, true) }}</span>
+        </div>
+        <p class="mb-0">{{ avis.reponseContenu }}</p>
+      </div>
+
+      <!-- Bouton répondre -->
+      <div class="mt-2" *ngIf="!avis.reponseContenu && replyingAvisId !== avis.id">
+        <button type="button" class="bo-btn bo-btn--primary bo-btn--sm" (click)="ouvrirReponse(avis)">
+          <svg cIcon name="cil-comment-bubble" size="sm"></svg>
+          Répondre à cet avis
+        </button>
+      </div>
+
+      <!-- Formulaire réponse -->
+      <form
+        class="bo-reply-form"
+        *ngIf="!avis.reponseContenu && replyingAvisId === avis.id"
+        (ngSubmit)="envoyerReponse(avis)"
+      >
+        <label [for]="'reply-' + avis.id" class="bo-label">Votre réponse publique</label>
+        <textarea
+          [id]="'reply-' + avis.id"
+          class="bo-textarea"
+          rows="3"
+          [(ngModel)]="replyDraft"
+          [name]="'replyDraft-' + avis.id"
+          placeholder="Remerciez le voyageur ou apportez des précisions utiles…"
+          required
+        ></textarea>
+        <div class="bo-alert bo-alert--danger mt-2" *ngIf="replyError">{{ replyError }}</div>
+        <div class="bo-actions mt-2">
+          <button type="submit" class="bo-btn bo-btn--primary bo-btn--sm" [disabled]="busy()">
+            {{ busy() ? 'Publication…' : 'Publier la réponse' }}
+          </button>
+          <button
+            type="button"
+            class="bo-btn bo-btn--outline bo-btn--sm"
+            [disabled]="busy()"
+            (click)="annulerReponse()"
+          >
+            Annuler
+          </button>
+        </div>
+        <p class="bo-cell-sub mt-2 mb-0">
+          Note : une seule réponse peut être publiée par avis (règle du service MS4 Avis).
+        </p>
+      </form>
+    </article>
+  </div>
+</div>
+
