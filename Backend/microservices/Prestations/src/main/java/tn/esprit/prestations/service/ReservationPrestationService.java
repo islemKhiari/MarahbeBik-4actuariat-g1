@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.prestations.dto.*;
 import tn.esprit.prestations.entity.*;
+import tn.esprit.prestations.event.HebergementSupprimeEvent;
 import tn.esprit.prestations.event.ReservationAnnuleeEvent;
 import tn.esprit.prestations.exception.ConflictException;
 import tn.esprit.prestations.exception.ResourceNotFoundException;
@@ -264,6 +265,17 @@ public class ReservationPrestationService {
             if (r.getStatut() == StatutReservation.CONFIRMEE && regles.futur(r.debut())
                     && r.getVoyageurId().equals(event.voyageurId())
                     && r.getPrestation().getHebergementId().equals(event.hebergementId())) {
+                r.setStatut(StatutReservation.ANNULEE);
+                total++;
+            }
+        }
+        return total;
+    }
+
+    public int annulerReservationsParHebergement(HebergementSupprimeEvent event) {
+        int total = 0;
+        for (var r : reservations.findByPrestation_HebergementId(event.maisonId())) {
+            if (r.getStatut() == StatutReservation.CONFIRMEE) {
                 r.setStatut(StatutReservation.ANNULEE);
                 total++;
             }

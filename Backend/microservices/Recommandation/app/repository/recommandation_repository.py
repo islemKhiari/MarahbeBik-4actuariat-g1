@@ -8,6 +8,8 @@ class RecommandationRepository:
         return self.db.scalars(select(Recommandation).order_by(Recommandation.idRecommendation)).all()
     def find_by_id(self, identifiant):
         return self.db.get(Recommandation, identifiant)
+    def find_by_hebergement_id(self, hebergement_id):
+        return self.db.scalars(select(Recommandation).where(Recommandation.hebergementId == hebergement_id)).all()
     def exists_by_preference_id(self, identifiant):
         return self.db.scalar(select(Recommandation.idRecommendation).where(Recommandation.idPreference == identifiant).limit(1)) is not None
     def save(self, entity):

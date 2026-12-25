@@ -1,6 +1,7 @@
 package tn.esprit.ms1_hebergement.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.ms1_hebergement.dto.ChambreRequest;
@@ -8,6 +9,7 @@ import tn.esprit.ms1_hebergement.dto.ChambreResponse;
 import tn.esprit.ms1_hebergement.entity.Chambre;
 import tn.esprit.ms1_hebergement.entity.Equipement;
 import tn.esprit.ms1_hebergement.entity.MaisonHote;
+import tn.esprit.ms1_hebergement.event.HebergementSupprimeEvent;
 import tn.esprit.ms1_hebergement.exception.RequeteInvalideException;
 import tn.esprit.ms1_hebergement.exception.RessourceIntrouvableException;
 import tn.esprit.ms1_hebergement.mapper.Mapper;
@@ -26,6 +28,7 @@ public class ChambreService {
     private final ChambreRepository chambreRepository;
     private final EquipementRepository equipementRepository;
     private final MaisonService maisonService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<ChambreResponse> listerParMaison(Long maisonId) {
@@ -42,6 +45,7 @@ public class ChambreService {
 
     public ChambreResponse creer(Long maisonId, ChambreRequest request) {
         MaisonHote maison = maisonService.chercher(maisonId);
+        maisonService.verifierProprietaire(maison);
         verifierDates(request);
 
         Chambre chambre = Mapper.toEntity(request);
@@ -52,6 +56,7 @@ public class ChambreService {
 
     public ChambreResponse modifier(Long id, ChambreRequest request) {
         Chambre chambre = chercher(id);
+        maisonService.verifierProprietaire(chambre.getMaison());
         verifierDates(request);
 
         Mapper.updateEntity(chambre, request);
@@ -59,10 +64,19 @@ public class ChambreService {
         return Mapper.toChambreResponse(chambre);
     }
 
+    // DELETE : vérifie d'abord les réservations actives (MS2), supprime et publie CHAMBRE_SUPPRIMEE après commit
     public void supprimer(Long id) {
         Chambre chambre = chercher(id);
+        maisonService.verifierProprietaire(chambre.getMaison());
+        // Lire les IDs AVANT retirerChambre(chambre) qui met maison à null
+        Long maisonId = chambre.getMaison().getId();
+        Long chambreId = chambre.getId();
+        maisonService.verifierAucuneReservationActiveChambre(chambreId);
+
         // orphanRemoval=true sur MaisonHote.chambres : la retirer de la maison la supprime en base
         chambre.getMaison().retirerChambre(chambre);
+
+        eventPublisher.publishEvent(HebergementSupprimeEvent.chambre(maisonId, chambreId));
     }
 
     private Chambre chercher(Long id) {
