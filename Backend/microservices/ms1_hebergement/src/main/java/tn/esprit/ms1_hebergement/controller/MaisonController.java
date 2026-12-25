@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.ms1_hebergement.dto.MaisonRequest;
 import tn.esprit.ms1_hebergement.dto.MaisonResponse;
@@ -30,6 +31,7 @@ public class MaisonController {
             description = "Liste les maisons avec filtres optionnels : ville, capacité et budget maximum")
     @ApiResponse(responseCode = "200",
             description = "Liste des maisons récupérée")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping
     public List<MaisonResponse> lister(
             @Parameter(description = "Ville de la maison", example = "Tunis")
@@ -47,6 +49,7 @@ public class MaisonController {
             description = "Maison trouvée")
     @ApiResponse(responseCode = "404",
             description = "Maison introuvable")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/{id}")
     public MaisonResponse trouver(@PathVariable Long id) {
         return maisonService.trouver(id);
@@ -57,6 +60,7 @@ public class MaisonController {
             description = "Permet d'identifier l'instance sélectionnée par la Gateway (test du load balancing)")
     @ApiResponse(responseCode = "200",
             description = "Port de l'instance retourné")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/port")
     public String getPort(HttpServletRequest request) {
         return "Reponse depuis Hebergement - Port : "
@@ -66,6 +70,7 @@ public class MaisonController {
     @Operation(summary = "Lister les maisons d'un propriétaire")
     @ApiResponse(responseCode = "200",
             description = "Liste des maisons du propriétaire récupérée")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @GetMapping("/proprietaire/{proprietaireId}")
     public List<MaisonResponse> listerParProprietaire(@PathVariable String proprietaireId) {
         return maisonService.listerParProprietaire(proprietaireId);
@@ -76,6 +81,7 @@ public class MaisonController {
             description = "Maison créée avec succès")
     @ApiResponse(responseCode = "400",
             description = "Données invalides")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @PostMapping
     public ResponseEntity<MaisonResponse> creer(@Valid @RequestBody MaisonRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(maisonService.creer(request));
@@ -88,6 +94,7 @@ public class MaisonController {
             description = "Données invalides")
     @ApiResponse(responseCode = "404",
             description = "Maison introuvable")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @PutMapping("/{id}")
     public MaisonResponse modifier(@PathVariable Long id, @Valid @RequestBody MaisonRequest request) {
         return maisonService.modifier(id, request);
@@ -98,6 +105,7 @@ public class MaisonController {
             description = "Maison supprimée avec succès")
     @ApiResponse(responseCode = "404",
             description = "Maison introuvable")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         maisonService.supprimer(id);

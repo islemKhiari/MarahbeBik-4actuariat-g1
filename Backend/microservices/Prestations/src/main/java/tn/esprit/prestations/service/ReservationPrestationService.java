@@ -8,6 +8,7 @@ import tn.esprit.prestations.entity.Prestation;
 import tn.esprit.prestations.entity.ReservationPrestation;
 import tn.esprit.prestations.entity.StatutReservation;
 
+import tn.esprit.prestations.event.HebergementSupprimeEvent;
 import tn.esprit.prestations.event.ReservationAnnuleeEvent;
 import tn.esprit.prestations.exception.ConflictException;
 import tn.esprit.prestations.exception.ResourceNotFoundException;
@@ -850,6 +851,33 @@ public class ReservationPrestationService {
 
             reservationRepository.save(reservation);
 
+            compteur++;
+        }
+
+        return compteur;
+    }
+
+    // =====================================================
+    // Annulation automatique suite a suppression de maison (MS1 -> MS3)
+    // =====================================================
+
+    @Transactional
+    public int annulerReservationsParHebergement(HebergementSupprimeEvent event) {
+
+        // Aucun JWT requis pour le consommateur RabbitMQ
+        List<ReservationPrestation> reservations =
+                reservationRepository.findByPrestation_HebergementId(event.maisonId());
+
+        int compteur = 0;
+
+        for (ReservationPrestation reservation : reservations) {
+
+            if (reservation.getStatut() != StatutReservation.CONFIRMEE) {
+                continue;
+            }
+
+            reservation.setStatut(StatutReservation.ANNULEE);
+            reservationRepository.save(reservation);
             compteur++;
         }
 

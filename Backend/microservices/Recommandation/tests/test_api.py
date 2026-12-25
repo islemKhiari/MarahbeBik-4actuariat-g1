@@ -5,7 +5,7 @@ from app.main import create_app
 
 @pytest.fixture
 def client():
-    with TestClient(create_app(Settings(database_url='sqlite://', eureka_enabled=False))) as c:
+    with TestClient(create_app(Settings(database_url='sqlite://', eureka_enabled=False, rabbitmq_enabled=False))) as c:
         yield c
 
 P = {'voyageurId':'voyageur-1','destination':'Tunis','budgetMin':50,'budgetMax':300,'typeHebergement':'MaisonHote'}

@@ -11,6 +11,11 @@ class Settings:
     eureka_url: str = "http://localhost:8761/eureka/"
     ms1_url: str = "http://localhost:8081"
     ms4_url: str = "http://localhost:8084"
+    rabbitmq_enabled: bool = True
+    rabbitmq_host: str = "localhost"
+    rabbitmq_port: int = 5672
+    rabbitmq_username: str = "guest"
+    rabbitmq_password: str = "guest"
 
     @classmethod
     def from_env(cls):
@@ -23,4 +28,9 @@ class Settings:
             eureka_url=os.getenv("EUREKA_URL", cls.eureka_url),
             ms1_url=os.getenv("MS1_URL", cls.ms1_url),
             ms4_url=os.getenv("MS4_URL", cls.ms4_url),
+            rabbitmq_enabled=os.getenv("RABBITMQ_ENABLED", "true").lower() == "true",
+            rabbitmq_host=os.getenv("RABBITMQ_HOST", cls.rabbitmq_host),
+            rabbitmq_port=int(os.getenv("RABBITMQ_PORT", str(cls.rabbitmq_port))),
+            rabbitmq_username=os.getenv("RABBITMQ_USERNAME", cls.rabbitmq_username),
+            rabbitmq_password=os.getenv("RABBITMQ_PASSWORD", cls.rabbitmq_password),
         )

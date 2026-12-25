@@ -49,6 +49,12 @@ public class RabbitMQConfig {
     public static final String TERMINE_DLQ = "sejour.termine.dlq";
     public static final String TERMINE_DLQ_ROUTING_KEY = "sejour.termine.failed";
 
+    // Consommation des suppressions depuis MS1 (Hebergement)
+    public static final String HEBERGEMENT_QUEUE = "hebergement.reservation.queue";
+    public static final String HEBERGEMENT_DLQ = "hebergement.reservation.queue.dlq";
+    public static final String RK_MAISON_SUPPRIMEE = "maison.supprimee";
+    public static final String RK_CHAMBRE_SUPPRIMEE = "chambre.supprimee";
+
     // ==========================================
     // CONNECTION FACTORY
     // ==========================================
@@ -141,6 +147,44 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(sejourTermineDlq())
                 .to(deadLetterExchange())
                 .with(TERMINE_DLQ_ROUTING_KEY);
+    }
+
+    // ==========================================
+    // QUEUE HEBERGEMENT (MS1 -> MS2)
+    // ==========================================
+
+    @Bean
+    public Queue hebergementReservationQueue() {
+        return QueueBuilder.durable(HEBERGEMENT_QUEUE)
+                .withArgument("x-dead-letter-exchange", DLX)
+                .withArgument("x-dead-letter-routing-key", HEBERGEMENT_DLQ)
+                .build();
+    }
+
+    @Bean
+    public Queue hebergementReservationDlq() {
+        return QueueBuilder.durable(HEBERGEMENT_DLQ).build();
+    }
+
+    @Bean
+    public Binding hebergementReservationDlqBinding() {
+        return BindingBuilder.bind(hebergementReservationDlq())
+                .to(deadLetterExchange())
+                .with(HEBERGEMENT_DLQ);
+    }
+
+    @Bean
+    public Binding maisonSupprimeeBinding() {
+        return BindingBuilder.bind(hebergementReservationQueue())
+                .to(reservationExchange())
+                .with(RK_MAISON_SUPPRIMEE);
+    }
+
+    @Bean
+    public Binding chambreSupprimeeBinding() {
+        return BindingBuilder.bind(hebergementReservationQueue())
+                .to(reservationExchange())
+                .with(RK_CHAMBRE_SUPPRIMEE);
     }
 
     // ==========================================

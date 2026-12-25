@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.ms1_hebergement.dto.ChambreRequest;
 import tn.esprit.ms1_hebergement.dto.ChambreResponse;
@@ -25,6 +26,7 @@ public class ChambreController {
     @Operation(summary = "Lister les chambres d'une maison")
     @ApiResponse(responseCode = "200",
             description = "Liste des chambres récupérée")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/api/maisons/{maisonId}/chambres")
     public List<ChambreResponse> listerParMaison(@PathVariable Long maisonId) {
         return chambreService.listerParMaison(maisonId);
@@ -33,6 +35,7 @@ public class ChambreController {
     @Operation(summary = "Ajouter une chambre à une maison")
     @ApiResponse(responseCode = "201",
             description = "Chambre créée avec succès")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @PostMapping("/api/maisons/{maisonId}/chambres")
     public ResponseEntity<ChambreResponse> creer(@PathVariable Long maisonId,
                                                  @Valid @RequestBody ChambreRequest request) {
@@ -47,6 +50,7 @@ public class ChambreController {
             description = "Chambre trouvée")
     @ApiResponse(responseCode = "404",
             description = "Chambre introuvable")
+    @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/api/chambres/{id}")
     public ChambreResponse trouver(@PathVariable Long id) {
         return chambreService.trouver(id);
@@ -57,6 +61,7 @@ public class ChambreController {
             description = "Chambre modifiée avec succès")
     @ApiResponse(responseCode = "404",
             description = "Chambre introuvable")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @PutMapping("/api/chambres/{id}")
     public ChambreResponse modifier(@PathVariable Long id,
                                     @Valid @RequestBody ChambreRequest request) {
@@ -68,6 +73,7 @@ public class ChambreController {
             description = "Chambre supprimée avec succès")
     @ApiResponse(responseCode = "404",
             description = "Chambre introuvable")
+    @PreAuthorize("hasAnyRole('HOTE','ADMIN')")
     @DeleteMapping("/api/chambres/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         chambreService.supprimer(id);
