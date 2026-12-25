@@ -135,16 +135,14 @@
             </a>
           </ng-container>
 
-          <a mat-menu-item *ngIf="auth.isHote()" routerLink="/hote/prestations">
-            <fa-icon [icon]="faHome"></fa-icon>
-            <span style="margin-left: 10px">Gérer mes prestations</span>
+          <a mat-menu-item *ngIf="auth.isAdmin()" routerLink="/admin/dashboard">
+            <span class="material-symbols-outlined" style="font-size: 18px; vertical-align: middle">admin_panel_settings</span>
+            <span style="margin-left: 8px">Administration</span>
           </a>
-          <ng-container *ngIf="auth.isAdmin() && !auth.isHote() && !auth.isVoyageur()">
-            <a mat-menu-item routerLink="/espace-bientot">
-              <fa-icon [icon]="faHome"></fa-icon>
-              <span style="margin-left: 10px">Mon espace (bientôt)</span>
-            </a>
-          </ng-container>
+          <a mat-menu-item *ngIf="auth.isHote()" routerLink="/proprietaire/dashboard">
+            <fa-icon [icon]="faHome"></fa-icon>
+            <span style="margin-left: 10px">Espace Propriétaire</span>
+          </a>
 
           <mat-divider></mat-divider>
           <button mat-menu-item (click)="logout()">

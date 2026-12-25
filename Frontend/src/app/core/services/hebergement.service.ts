@@ -3,8 +3,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  ChambreRequest,
   ChambreResponse,
   EquipementResponse,
+  MaisonRequest,
   MaisonResponse,
   MaisonSearchFilter,
 } from '../../shared/models/hebergement.model';
@@ -38,8 +40,35 @@ export class HebergementService {
     return this.http.get<MaisonResponse>(`${this.baseUrl}/maisons/${id}`);
   }
 
+  creerMaison(payload: MaisonRequest): Observable<MaisonResponse> {
+    return this.http.post<MaisonResponse>(`${this.baseUrl}/maisons`, payload);
+  }
+
+  modifierMaison(id: number, payload: MaisonRequest): Observable<MaisonResponse> {
+    return this.http.put<MaisonResponse>(`${this.baseUrl}/maisons/${id}`, payload);
+  }
+
+  supprimerMaison(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/maisons/${id}`);
+  }
+
   listerChambresParMaison(maisonId: number): Observable<ChambreResponse[]> {
     return this.http.get<ChambreResponse[]>(`${this.baseUrl}/maisons/${maisonId}/chambres`);
+  }
+
+  creerChambre(maisonId: number, payload: ChambreRequest): Observable<ChambreResponse> {
+    return this.http.post<ChambreResponse>(
+      `${this.baseUrl}/maisons/${maisonId}/chambres`,
+      payload
+    );
+  }
+
+  modifierChambre(id: number, payload: ChambreRequest): Observable<ChambreResponse> {
+    return this.http.put<ChambreResponse>(`${this.baseUrl}/chambres/${id}`, payload);
+  }
+
+  supprimerChambre(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/chambres/${id}`);
   }
 
   trouverChambre(id: number): Observable<ChambreResponse> {

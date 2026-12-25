@@ -37,6 +37,30 @@ export interface MaisonResponse {
   chambres: ChambreResponse[];
 }
 
+export interface MaisonRequest {
+  nom: string;
+  description?: string;
+  ville: string;
+  adresse: string;
+  photos?: string[];
+  proprietaireId: string;
+}
+
+export interface ChambreRequest {
+  nom: string;
+  type: TypeChambre;
+  capacite: number;
+  dateDebut?: string | null;
+  dateFin?: string | null;
+  prixParNuit: number;
+  equipementIds?: number[];
+}
+
+export interface EquipementRequest {
+  type: TypeEquipement;
+  supplement: number;
+}
+
 export interface MaisonSearchFilter {
   ville?: string;
   capacite?: number | null;

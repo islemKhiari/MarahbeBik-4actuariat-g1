@@ -50,3 +50,15 @@ export interface SignalementResponseDTO {
   statut: StatutSignalement;
   dateSignalement: string;
 }
+
+export interface ReponseRequestDTO {
+  proprietaireId: string;
+  reponseContenu: string;
+}
+
+export interface ReservationEligibleDTO {
+  reservationId: number;
+  voyageurId: string;
+  maisonId: number;
+  dateFinSejour: string;
+}

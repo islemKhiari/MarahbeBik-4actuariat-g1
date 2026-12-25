@@ -1,0 +1,87 @@
+<div class="marhbabik-backoffice" [attr.data-theme]="dataTheme()">
+  <c-sidebar
+    id="bo-sidebar"
+    class="border-end"
+    position="fixed"
+    [visible]="sidebarVisible()"
+    [unfoldable]="sidebarUnfoldable()"
+    (visibleChange)="sidebarVisible.set($event)"
+  >
+    <c-sidebar-header>
+      <c-sidebar-brand [routerLink]="scope === 'admin' ? '/admin/dashboard' : '/proprietaire/dashboard'">
+        <span class="bo-brand sidebar-brand-full">
+          <img src="assets/icons/marhabebik-logo.svg" alt="MarahbeBik" />
+          <span>Marahbe<span class="bo-brand__accent">Bik</span></span>
+        </span>
+        <span class="bo-brand sidebar-brand-narrow">
+          <img src="assets/icons/marhabebik-logo.svg" alt="MarahbeBik" />
+        </span>
+      </c-sidebar-brand>
+    </c-sidebar-header>
+
+    <c-sidebar-nav [navItems]="navItems()"></c-sidebar-nav>
+
+    <button
+      type="button"
+      class="sidebar-toggler"
+      aria-label="Réduire ou agrandir le menu"
+      (click)="toggleNarrow()"
+    ></button>
+  </c-sidebar>
+
+  <div class="bo-wrapper">
+    <header class="bo-header">
+      <div class="bo-header__left">
+        <button
+          type="button"
+          class="bo-icon-toggle"
+          (click)="toggleSidebar()"
+          aria-label="Afficher ou masquer le menu"
+        >
+          <svg cIcon name="cil-menu" size="lg"></svg>
+        </button>
+
+        <nav class="bo-breadcrumb" aria-label="Fil d'Ariane">
+          <span>{{ scope === 'admin' ? 'Administration' : 'Espace Propriétaire' }}</span>
+          <span aria-hidden="true">/</span>
+          <strong>{{ currentTitle() }}</strong>
+        </nav>
+      </div>
+
+      <div class="bo-header__right">
+        <span class="bo-role-pill" [ngClass]="activeRoleClass()">
+          {{ activeRoleLabel() }}
+        </span>
+
+        <div class="bo-user-chip" *ngIf="auth.profile() as profile">
+          <span class="bo-user-avatar">{{ initials }}</span>
+          <span class="bo-user-name">{{ profile.fullName }}</span>
+        </div>
+
+        <a routerLink="/" class="bo-btn bo-btn--outline bo-btn--sm">
+          <svg cIcon name="cil-arrow-left" size="sm"></svg>
+          Retour au site
+        </a>
+
+        <button
+          type="button"
+          class="bo-btn bo-btn--danger-soft bo-btn--sm"
+          (click)="auth.logout()"
+        >
+          <svg cIcon name="cil-account-logout" size="sm"></svg>
+          Déconnexion
+        </button>
+      </div>
+    </header>
+
+    <main class="bo-main">
+      <router-outlet></router-outlet>
+    </main>
+
+    <footer class="bo-footer">
+      <span>© {{ year }} MarahbeBik — Plateforme touristique tunisienne</span>
+      <span>Back-office {{ scope === 'admin' ? 'Administrateur' : 'Propriétaire' }} · API Gateway :8089</span>
+    </footer>
+  </div>
+</div>
+

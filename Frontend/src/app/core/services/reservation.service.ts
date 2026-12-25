@@ -19,10 +19,13 @@ export class ReservationService {
   private http = inject(HttpClient);
   private readonly baseUrl = environment.apiUrl;
 
-  listerReservations(statut?: StatutReservation): Observable<ReservationResponse[]> {
+  listerReservations(statut?: StatutReservation, hoteId?: string): Observable<ReservationResponse[]> {
     let params = new HttpParams();
     if (statut) {
       params = params.set('statut', statut);
+    }
+    if (hoteId) {
+      params = params.set('hoteId', hoteId);
     }
     return this.http.get<ReservationResponse[]>(`${this.baseUrl}/reservations`, { params });
   }
@@ -41,6 +44,16 @@ export class ReservationService {
   ): Observable<ReservationResponse> {
     return this.http.post<ReservationResponse>(
       `${this.baseUrl}/reservations/${id}/annuler`,
+      payload
+    );
+  }
+
+  terminerReservation(
+    id: number,
+    payload: ChangementStatutRequest
+  ): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(
+      `${this.baseUrl}/reservations/${id}/terminer`,
       payload
     );
   }

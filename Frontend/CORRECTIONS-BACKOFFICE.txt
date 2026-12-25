@@ -1,0 +1,18 @@
+Corrections du back-office MarahbeBik
+
+- Lecture différée et optionnelle du titre de la route enfant.
+- Enregistrement de SidebarNavHelper auprès du layout CoreUI.
+- Redirection après connexion depuis le site public vers le tableau de bord du rôle.
+- Paramètre hoteId transmis pour les réservations de l’espace propriétaire.
+
+Installation
+1. Extraire cette archive dans un nouveau dossier Frontend.
+2. Dans ce dossier, exécuter npm ci puis npm start.
+3. Démarrer les services backend et Keycloak avec la configuration du projet.
+4. Se connecter depuis le menu du site public.
+
+Vérifications
+La compilation npm run build réussit avec des avertissements Sass et de taille CSS.
+Les deux tableaux de bord ont été affichés dans Chrome avec des données simulées.
+Le parcours réel Keycloak et les réponses des microservices restent à vérifier dans votre environnement.
+Le backend fourni n’a pas été modifié.
