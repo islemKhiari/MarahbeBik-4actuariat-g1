@@ -168,8 +168,10 @@ services:
   ms5-recommandation:
     build: ./Backend/microservices/Recommandation
     image: mo3tazzz/ms5-recommandation:1.0
-    ports:
-      - "8086:8086"
+    # Pas de ports publies : MS5 n'est accessible que via la gateway (JWT requis).
+    # Le port 8086 reste interne au reseau Docker.
+    expose:
+      - "8086"
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:admin@postgres:5432/recommandation_db
       EUREKA_ENABLED: "true"
