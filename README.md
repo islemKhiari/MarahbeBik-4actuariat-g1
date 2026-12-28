@@ -98,7 +98,78 @@ MarhbaBiik/
 ```
 
 
-## 6. Équipe
+## 6. Déploiement avec Docker
+
+Toute la plateforme (backend, frontend, bases de données, message broker et serveur d'authentification) est conteneurisée et orchestrée par **Docker Compose**.
+
+### Prérequis
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (ou Docker Engine + Compose v2 sur la VM)
+- ~8 Go de RAM disponible pour Docker
+
+### Lancement
+
+```bash
+# À la racine du dépôt
+docker compose up -d
+```
+
+Le premier démarrage télécharge les images (`mysql`, `postgres`, `rabbitmq`, `keycloak`) et construit les images applicatives. Comptez 5 à 10 minutes.
+
+### URLs après démarrage
+
+| Service | URL |
+|---|---|
+| Application web (frontend) | http://localhost:4200 |
+| API Gateway | http://localhost:8089 |
+| Eureka Dashboard | http://localhost:8761 |
+| Keycloak Admin | http://localhost:8099/admin (admin / admin) |
+| RabbitMQ Management | http://localhost:15672 (guest / guest) |
+| Swagger MS1 | http://localhost:8082/swagger-ui.html |
+| Swagger MS2 | http://localhost:8084/swagger-ui.html |
+| Swagger MS3 | http://localhost:8083/swagger-ui.html |
+| Swagger MS4 | http://localhost:8085/swagger-ui.html |
+| API Docs MS5 | http://localhost:8086/docs |
+
+### Architecture des conteneurs
+
+```text
+docker-compose.yaml
+├── Infrastructure : eureka, mysql, postgres, rabbitmq, keycloak
+├── Backend        : ms1-hebergement, ms2-reservation, ms3-prestations,
+│                    ms4-avis, ms5-recommandation, gateway
+└── Frontend       : frontend (build Angular servi par nginx)
+```
+
+- Les `Dockerfile` de chaque service sont multi-stage (build Maven/Node dans un conteneur jetable, image finale légère JRE/nginx).
+- Les bases sont créées automatiquement au premier démarrage via `docker/mysql/init.sql` et `docker/postgres/init.sql`.
+- Le realm Keycloak `MarhbaBiik` (rôles VOYAGEUR / HOTE / ADMIN, utilisateurs de test et client `marhbabiik-frontend`) est importé automatiquement depuis `docker/keycloak/MarhbaBiik-realm.json`.
+- Les variables d'environnement du compose remplacent les `localhost` des fichiers `application.properties` : aucun changement de code n'est nécessaire entre le mode local et Docker.
+
+### Images Docker Hub
+
+Les images sont publiées sous `mo3tazzz/` :
+
+```bash
+docker compose build     # build local
+docker compose push      # publication sur Docker Hub (docker login requis)
+```
+
+Sur une VM vierge : `git clone <repo> && docker compose up -d` suffit — pas besoin d'IntelliJ ni de lancer les services un par un.
+
+### Commandes utiles
+
+```bash
+docker compose ps              # état des conteneurs
+docker compose logs -f <svc>   # logs d'un service (ex: ms1-hebergement)
+docker compose down            # arrêter (les données persistent dans les volumes)
+docker compose down -v         # arrêter ET supprimer les volumes (reset complet)
+docker compose restart <svc>   # redémarrer un service
+```
+
+---
+
+## 7. Équipe
 
 **Nom d’équipe :** à confirmer  
 **Établissement :** ESPRIT  
