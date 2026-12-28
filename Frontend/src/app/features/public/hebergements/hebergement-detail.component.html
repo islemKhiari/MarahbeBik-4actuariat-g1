@@ -205,6 +205,8 @@
             <span class="room-pill">{{ selectedChambre.nom }}</span>
           </div>
 
+          <app-prix-devise [chambreId]="selectedChambre.id"></app-prix-devise>
+
           <div class="form-row-2">
             <mat-form-field appearance="outline" class="full-w">
               <mat-label>Arrivée</mat-label>

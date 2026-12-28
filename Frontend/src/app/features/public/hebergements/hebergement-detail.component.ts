@@ -51,6 +51,7 @@ import { PrestationCardComponent } from '../../../shared/components/prestation-c
 import { StarRatingComponent } from '../../../shared/components/star-rating/star-rating.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { MeteoMaisonComponent } from './meteo-maison.component';
+import { PrixDeviseComponent } from './prix-devise.component';
 
 @Component({
   selector: 'app-hebergement-detail',
@@ -69,6 +70,7 @@ import { MeteoMaisonComponent } from './meteo-maison.component';
     StarRatingComponent,
     EmptyStateComponent,
     MeteoMaisonComponent,
+    PrixDeviseComponent,
   ],
   templateUrl: './hebergement-detail.component.html',
   styleUrls: ['./hebergement-detail.component.scss'],
