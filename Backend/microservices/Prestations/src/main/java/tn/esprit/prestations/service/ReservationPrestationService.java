@@ -21,7 +21,9 @@ import tn.esprit.prestations.mapper.ReservationPrestationMapper;
 import tn.esprit.prestations.repository.*;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Objects;
 
 @Service
@@ -97,20 +99,51 @@ public class ReservationPrestationService {
         return reservations.findByVoyageurIdAndStatut(nom, StatutReservation.CONFIRMEE);
     }
 
+    private List<ReservationResponse> mesSejours(String nom) {
+        var sejours = ms2.lister();
+        if (sejours == null) throw new ServiceIndisponibleException("Vos séjours sont momentanément indisponibles.");
+        sejours.forEach(this::verifierReponse);
+        return sejours.stream().filter(s -> nom.equals(s.identifiantVoyageur())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SejourCatalogue> sejoursCatalogue() {
+        String nom = voyageur();
+        var aujourdHui = regles.maintenant().toLocalDate();
+        var sejours = mesSejours(nom).stream().filter(s -> "CONFIRMEE".equals(s.statut())
+                        && !s.dateDepart().isBefore(aujourdHui))
+                .sorted(Comparator.comparing(ReservationResponse::dateArrivee)).toList();
+        if (sejours.isEmpty()) return List.of();
+
+        var agenda = agenda(nom);
+        var maisons = sejours.stream().map(ReservationResponse::identifiantHebergement).distinct().toList();
+        var parMaison = prestations.findByHebergementIdIn(maisons).stream()
+                .filter(regles::active).collect(Collectors.groupingBy(Prestation::getHebergementId));
+        return sejours.stream().map(s -> {
+            long nombre = parMaison.getOrDefault(s.identifiantHebergement(), List.of()).stream()
+                    .filter(p -> regles.choix(p, s, agenda, null).motif() == null).count();
+            return new SejourCatalogue(s.identifiant(), s.identifiantHebergement(), s.dateArrivee(), s.dateDepart(),
+                    s.voyageurs() == null ? null : s.voyageurs().size(), nombre);
+        }).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<ChoixSejour> sejours(Long prestationId) {
         String nom = voyageur();
         var p = offre(prestationId, false);
-        var sejours = ms2.lister();
-        if (sejours == null) throw new ServiceIndisponibleException("Vos séjours sont momentanément indisponibles.");
-        sejours.forEach(this::verifierReponse);
+        var sejours = mesSejours(nom);
         var agenda = agenda(nom);
-        return sejours.stream().filter(s -> nom.equals(s.identifiantVoyageur()))
-                .map(s -> regles.choix(p, s, agenda, null)).toList();
+        return sejours.stream().map(s -> regles.choix(p, s, agenda, null)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<PrestationDTO> disponibles(Long sejourId) {
+        return disponibles(sejourId,null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PrestationDTO> disponibles(Long sejourId, Integer places) {
+        if (places!=null && places<1) throw new IllegalArgumentException("Groupe invalide.");
         String nom = voyageur();
         var s = sejour(sejourId, nom);
         var agenda = agenda(nom);
@@ -120,7 +153,15 @@ public class ReservationPrestationService {
                     var choix = regles.choix(p, s, agenda, null);
                     if (choix.motif() != null) return null;
                     var dto = offres.toDTO(p);
-                    dto.setCreneaux(choix.creneaux());
+                    if (places==null) dto.setCreneaux(choix.creneaux());
+                    else {
+                        int residents = s.voyageurs()==null ? 1 : Math.max(1,s.voyageurs().size());
+                        if (places-residents > regles.maxInvites(p)) return null;
+                        var libres = choix.creneaux().stream()
+                                .filter(c -> c.motif()==null && c.placesRestantes()>=places).toList();
+                        if (libres.isEmpty()) return null;
+                        dto.setCreneaux(libres);
+                    }
                     return dto;
                 }).filter(Objects::nonNull).toList();
     }
@@ -130,8 +171,30 @@ public class ReservationPrestationService {
         return mapper.toDTO(preparer(dto, null, false));
     }
 
+    public Billet billet(Long id) {
+        String titulaire = voyageur();
+        var r = reservation(id, true);
+        if (!titulaire.equals(r.getVoyageurId())) throw interdit();
+        if (r.getStatut() != StatutReservation.CONFIRMEE || regles.terminee(r) || r.getArriveeLe() != null)
+            throw new ConflictException("Ce billet n’est plus disponible.");
+        if (r.getCodeEntree() == null)
+            r.setCodeEntree(java.util.UUID.randomUUID().toString().replace("-", "").substring(0,20).toUpperCase(java.util.Locale.ROOT));
+        return Billet.creer(r);
+    }
+
     public ReservationPrestationDTO ajouterReservation(ReservationPrestationDTO dto) {
         return mapper.toDTO(reservations.save(preparer(dto, null, true)));
+    }
+
+    @Transactional(readOnly = true)
+    public ChoixSejour optionsModification(Long id) {
+        var nom = voyageur();
+        var r = reservation(id, false);
+        if (!nom.equals(r.getVoyageurId())) throw interdit();
+        if (!regles.modifiable(r))
+            throw new ConflictException("Cette réservation ne peut plus être modifiée.");
+        var s = sejour(r.getReservationSejourId(), nom);
+        return regles.choix(r.getPrestation(), s, agenda(nom), r.getId());
     }
 
     public ReservationPrestationDTO modifierReservation(Long id, ReservationPrestationDTO dto) {
@@ -141,8 +204,8 @@ public class ReservationPrestationService {
         verifierAcces(titulaire);
         verrous.verrouiller(titulaire);
         var r = reservation(id, true);
-        if (!regles.modifiable(r))
-            throw new ConflictException("Cette réservation ne peut plus être modifiée.");
+        if (dto.getRevision() != null && dto.getRevision() != r.revisionActuelle())
+            throw new ConflictException("Cette réservation a déjà changé. Actualisez vos prestations.");
         if (!role("ADMIN") && !r.getReservationSejourId().equals(dto.getReservationSejourId())) throw interdit();
         return mapper.toDTO(preparer(dto, r, true));
     }
@@ -160,6 +223,8 @@ public class ReservationPrestationService {
         Long id = existante == null ? null : existante.getId();
         Long cible = valide(dto.getPrestationId());
         Long origine = existante == null ? cible : existante.getPrestation().getId();
+        if (existante != null && !origine.equals(cible) && !role("ADMIN"))
+            throw new ConflictException("Réservez séparément une autre activité.");
         // En cas de transfert entre activités, toujours verrouiller dans le même ordre.
         if (origine < cible) offre(origine, true);
         var p = offre(cible, confirmer);
@@ -195,14 +260,44 @@ public class ReservationPrestationService {
                 participants.stream().distinct().count() != participants.size() ||
                 participants.stream().anyMatch(n -> n == null || !s.personnes().contains(n)))
             throw new ConflictException("Vérifiez les noms des participants et le nombre de places.");
+        var externes = dto.getInvites() == null ? List.copyOf(r.getInvites()) : dto.getInvites();
+        int residents = dto.getNombrePlaces() - externes.size();
+        int effectif = s.voyageurs() == null ? 1 : Math.max(1, s.voyageurs().size());
+        if (residents < Math.max(1, participants.size()) || residents > effectif || externes.size() > regles.maxInvites(p))
+            throw new ConflictException("Vérifiez les places du séjour et le nombre d’invités extérieurs.");
+        var noms = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        s.personnes().forEach(n -> noms.add(n.strip()));
+        var invites = new java.util.ArrayList<String>();
+        for (String nomInvite : externes) {
+            if (nomInvite == null || nomInvite.length() > 100 ||
+                    !nomInvite.strip().matches("[\\p{L}][\\p{L}\\p{M} .’'-]{1,99}"))
+                throw new ConflictException("Renseignez le nom de chaque invité extérieur.");
+            String normalise = nomInvite.strip().replaceAll(" +", " ");
+            if (!noms.add(normalise)) throw new ConflictException("Chaque personne doit être inscrite une seule fois.");
+            invites.add(normalise);
+        }
+        if (existante == null || !origine.equals(cible)) {
+            r.setDelaiModificationMinutes(regles.modification(p));
+            r.setDelaiAnnulationMinutes(regles.annulation(p));
+            r.setDelaiAnnulationMois(p.getDelaiAnnulationMois());
+        }
+        if (existante != null && r.getHistorique().isEmpty()) {
+            r.tracer("Inscription initiale", r.getDateReservation());
+        }
+        r.getInvites().clear();
+        r.getInvites().addAll(invites);
         r.getParticipants().clear();
         r.getParticipants().addAll(participants);
+        r.setDureeMinutes(p.getDureeMinutes());
+        if (confirmer) r.setCodeEntree(null);
+        if (confirmer) r.setRevision(r.revisionActuelle() + 1);
         r.setPrixUnitaire(prix);
         r.setNombrePlaces(dto.getNombrePlaces());
         r.setCreneau(debut);
         r.setStatut(StatutReservation.CONFIRMEE);
         r.setReservationSejourId(s.identifiant());
         r.setPrestation(p);
+        if (confirmer) r.tracer(existante == null ? "Confirmée" : "Modifiée", regles.maintenant());
         return r;
     }
 
@@ -230,8 +325,11 @@ public class ReservationPrestationService {
 
     @Transactional(readOnly = true)
     public List<ReservationPrestationDTO> afficherParSejour(Long id) {
-        if (!role("ADMIN")) sejour(id, voyageur());
-        return reservations.findByReservationSejourId(valide(id)).stream().map(mapper::toDTO).toList();
+        String titulaire = role("ADMIN") ? null : voyageur();
+        if (titulaire != null) sejour(id, titulaire);
+        return reservations.findByReservationSejourId(valide(id)).stream()
+                .filter(r -> titulaire == null || titulaire.equals(r.getVoyageurId()))
+                .map(mapper::toDTO).toList();
     }
 
     @Transactional(readOnly = true)
@@ -249,12 +347,21 @@ public class ReservationPrestationService {
     }
 
     public ReservationPrestationDTO annulerReservation(Long id) {
+        return annulerReservation(id, null);
+    }
+
+    public ReservationPrestationDTO annulerReservation(Long id, Long revision) {
         var r = reservation(id, true);
         if (r.getStatut() == StatutReservation.ANNULEE) return mapper.toDTO(r);
         offre(r.getPrestation().getId(), true);
-        if (!regles.futur(regles.limite(r.debut())))
-            throw new ConflictException("Le délai d’annulation est dépassé.");
+        if (revision != null && revision != r.revisionActuelle())
+            throw new ConflictException("Cette réservation a changé. Vérifiez-la avant de l’annuler.");
+        if (r.getArriveeLe() != null) throw new ConflictException("L’arrivée est déjà enregistrée.");
+        if (!regles.annulable(r))
+            throw new ConflictException("La date limite d’annulation est dépassée. Le préavis minimal est de 24 heures.");
+        r.setRevision(r.revisionActuelle() + 1);
         r.setStatut(StatutReservation.ANNULEE);
+        r.tracer(role("ADMIN") ? "Annulée par l’administration" : "Annulée", regles.maintenant());
         return mapper.toDTO(r);
     }
 
@@ -265,7 +372,9 @@ public class ReservationPrestationService {
             if (r.getStatut() == StatutReservation.CONFIRMEE && regles.futur(r.debut())
                     && r.getVoyageurId().equals(event.voyageurId())
                     && r.getPrestation().getHebergementId().equals(event.hebergementId())) {
+                r.setRevision(r.revisionActuelle() + 1);
                 r.setStatut(StatutReservation.ANNULEE);
+                r.tracer("Annulation automatique", regles.maintenant());
                 total++;
             }
         }
@@ -275,8 +384,10 @@ public class ReservationPrestationService {
     public int annulerReservationsParHebergement(HebergementSupprimeEvent event) {
         int total = 0;
         for (var r : reservations.findByPrestation_HebergementId(event.maisonId())) {
-            if (r.getStatut() == StatutReservation.CONFIRMEE) {
+            if (r.getStatut() == StatutReservation.CONFIRMEE && regles.futur(r.debut())) {
+                r.setRevision(r.revisionActuelle() + 1);
                 r.setStatut(StatutReservation.ANNULEE);
+                r.tracer("Annulation automatique", regles.maintenant());
                 total++;
             }
         }

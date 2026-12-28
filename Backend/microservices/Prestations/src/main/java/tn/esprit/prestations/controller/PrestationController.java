@@ -32,6 +32,13 @@ public class PrestationController {
     private final PrestationService prestationService;
     private final HebergementClient hebergementClient;
 
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/alerte-meteo")
+    public PrestationDTO alerteMeteo(@PathVariable Long id, @RequestBody Alerte demande) {
+        return prestationService.prevenir(id, demande.date());
+    }
+    public record Alerte(java.time.LocalDateTime date) {}
+
     // Communication synchrone avec MS1 via OpenFeign
     @PreAuthorize("hasRole('HOTE')")
     @GetMapping("/hote/{maisonId}")
@@ -105,15 +112,19 @@ public class PrestationController {
                 prestationService.afficherPrestationParId(id));
     }
 
-    // Tester le Load Balancing via Gateway
-    @Operation(
-            summary = "Afficher le port de l'instance",
-            description = "Identifier l'instance selectionnee par la Gateway"
-    )
-    @ApiResponse(
-            responseCode = "200",
-            description = "Port de l'instance retourne"
-    )
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/supervision")
+    public List<PrestationDTO> supervision() { return prestationService.supervision(); }
+
+    public record Decision(Boolean suspendre, String motif) {}
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/{id}/moderation")
+    public PrestationDTO moderer(@PathVariable Long id, @RequestBody Decision decision) {
+        if (decision.suspendre() == null) throw new IllegalArgumentException("Décision obligatoire.");
+        return prestationService.moderer(id, decision.suspendre(), decision.motif());
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/port")
     public String getPort(HttpServletRequest request) {

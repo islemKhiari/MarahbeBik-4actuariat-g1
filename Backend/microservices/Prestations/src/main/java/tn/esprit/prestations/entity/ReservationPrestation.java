@@ -33,11 +33,44 @@ public class ReservationPrestation {
     private LocalDateTime dateReservation;
 
     private LocalDateTime creneau;
+    @Column(name = "duree_minutes")
+    private Integer dureeMinutes;
+    // La ligne est verrouillée avant toute modification. Les anciennes lignes commencent à zéro.
+    private Long revision;
+
+    public long revisionActuelle() { return revision == null ? 0 : revision; }
 
     @Column(name = "prix_unitaire", precision = 19, scale = 2)
     private BigDecimal prixUnitaire;
 
     private String nomVoyageur;
+    @Column(name = "code_entree", length = 20, unique = true)
+    private String codeEntree;
+    @Column(name = "arrivee_le")
+    private LocalDateTime arriveeLe;
+
+    @Column(name = "delai_modification_minutes")
+    private Long delaiModificationMinutes;
+    @Column(name = "delai_annulation_minutes")
+    private Long delaiAnnulationMinutes;
+    @Column(name = "delai_annulation_mois")
+    private Integer delaiAnnulationMois;
+
+    @Convert(converter = ListesReservation.Invites.class)
+    @Column(name = "invites_json", columnDefinition = "LONGTEXT")
+    private java.util.List<String> invites = new java.util.ArrayList<>();
+
+    @Convert(converter = ListesReservation.Historique.class)
+    @Column(name = "historique_json", columnDefinition = "LONGTEXT")
+    private java.util.List<Changement> historique = new java.util.ArrayList<>();
+
+    public record Changement(LocalDateTime instantAction, String action, LocalDateTime horaire,
+                              Integer places, Integer externes, BigDecimal montant) implements java.io.Serializable {}
+
+    public void tracer(String action, LocalDateTime instant) {
+        var total = prixUnitaire == null ? null : prixUnitaire.multiply(BigDecimal.valueOf(nombrePlaces));
+        historique.add(new Changement(instant, action, debut(), nombrePlaces, invites.size(), total));
+    }
 
     @ElementCollection
     @CollectionTable(name = "prestations_participants", joinColumns = @JoinColumn(name = "reservation_id"))

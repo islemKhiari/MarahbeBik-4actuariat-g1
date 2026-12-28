@@ -1,6 +1,6 @@
 <section class="page">
-  <a class="retour" routerLink="/prestations" [queryParams]="souhaite ? {sejour: souhaite} : {}">
-    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Retour aux prestations
+  <a class="retour" routerLink="/prestations" [queryParams]="retour">
+    <app-icone-prestation nom="arrow_back" /> Retour aux prestations
   </a>
   @if (chargement) {
     <div class="mb-skeleton" aria-label="Chargement de la prestation"></div>
@@ -12,28 +12,64 @@
     @let maison = maisons[p.hebergementId];
     @let categorie = meta(p.categorie);
     <div class="intro">
-      <img [src]="categorie.image" alt="" />
+      <div class="galerie">
+        @let photos = p.infos?.photos || [];
+        <app-photo-prestation [url]="photos[photo]" [categorie]="p.categorie" [titre]="p.titre" [prioritaire]="true" />
+        @if (photos.length > 1) {
+          <div class="navigation">
+            <button aria-label="Photo précédente" (click)="photo = (photo + photos.length - 1) % photos.length">
+              <app-icone-prestation nom="chevron_left" />
+            </button>
+            <small aria-live="polite">{{ photo + 1 }} / {{ photos.length }}</small>
+            <button aria-label="Photo suivante" (click)="photo = (photo + 1) % photos.length">
+              <app-icone-prestation nom="chevron_right" />
+            </button>
+          </div>
+        }
+      </div>
       <div>
         <span class="kicker">{{ categorie.label }}</span>
         <h1>{{ p.titre }}</h1>
         @if (maison) {
           <a [routerLink]="['/hebergements', maison.id]" class="retour">
-            <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+            <app-icone-prestation nom="location_on" />
             {{ maison.nom }} · {{ maison.ville }}
           </a>
         }
-        <p>{{ p.description }}</p>
-        <strong>{{ prix(p.prix) }}</strong> par personne
+        <p dir="auto">{{ p.description }}</p>
+        @if (maison) {
+          <app-conditions-prestation [ville]="maison.ville" [adresse]="maison.adresse"
+            [date]="heure?.date || prochain(p)?.date || ''" />
+        }
+        <div class="actions tarif"><strong>{{ prix(p.prix) }}</strong> par personne
+          @if (p.infos?.dureeMinutes; as minutes) {
+            <span class="badge"><app-icone-prestation nom="schedule" />{{ duree(minutes) }}</span>
+          }
+        </div>
+        @if (p.infos; as infos) {
+          @if (infos.rendezVous || infos.inclus || infos.aPrevoir) {
+            <dl>
+              @if (infos.rendezVous) { <dt>Rendez-vous</dt><dd>{{ infos.rendezVous }}</dd> }
+              @if (infos.inclus) { <dt>Inclus</dt><dd>{{ infos.inclus }}</dd> }
+              @if (infos.aPrevoir) { <dt>À prévoir</dt><dd>{{ infos.aPrevoir }}</dd> }
+            </dl>
+          }
+        }
       </div>
     </div>
 
     @if (confirmation) {
       <div id="bilan" tabindex="-1" class="panel succes" role="status">
-        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <app-icone-prestation nom="check_circle" />
         <h2>Votre réservation est confirmée !</h2>
         <p>{{ confirmation.titre }} · {{ confirmation.creneau | date:'EEEE d MMMM yyyy à HH:mm' }}</p>
         <strong>{{ confirmation.nombrePlaces }} place{{ confirmation.nombrePlaces > 1 ? 's' : '' }} · {{ prix(confirmation.prixTotal) }}</strong>
-        <div><a class="mb-btn-primary" routerLink="/voyageur/prestations">Voir mes prestations</a></div>
+        @if (confirmation.rendezVous) { <p>Rendez-vous · {{ confirmation.rendezVous }}</p> }
+        <div class="actions suite">
+          @if (confirmation.debutUtc) { <button class="mb-btn-outline" (click)="exporter(confirmation)">Ajouter à mon agenda</button> }
+          <a class="mb-btn-primary" routerLink="/voyageur/prestations">Voir mes prestations</a>
+          <a routerLink="/prestations">Découvrir d’autres activités</a>
+        </div>
       </div>
     } @else if (!horairesConnus(p)) {
       <div class="panel" role="status">
@@ -42,8 +78,12 @@
         <p>Impossible de vérifier les places pour le moment. Réessayez avant de réserver.</p>
         <div><button class="mb-btn-primary" (click)="charger()">Réessayer</button></div>
       </div>
-    } @else if (!p.active || !maison) {
+    } @else if (!p.active) {
       <p class="alerte">Les réservations sont momentanément suspendues pour cette activité.</p>
+    } @else if (erreurMaison || !maison) {
+      <app-empty-state title="Hébergement momentanément indisponible" icon="cloud_off"
+        message="Nous devons vérifier la maison avant de poursuivre votre réservation."
+        actionLabel="Réessayer" (action)="charger()" />
     } @else if (!auth.isVoyageur()) {
       <div class="panel">
         <h2>Horaires proposés</h2>
@@ -51,7 +91,7 @@
           <p>{{ c.date | date:'dd MMM yyyy à HH:mm' }} · {{ c.motif || c.placesRestantes + (c.placesRestantes > 1 ? ' places disponibles' : ' place disponible') }}</p>
         }
         <p>La réservation est accessible avec un compte voyageur.</p>
-        @if (auth.isHote()) { <a routerLink="/hote/prestations" class="mb-btn-primary">Gérer mes prestations</a> }
+        @if (auth.isHote()) { <a routerLink="/proprietaire/prestations" class="mb-btn-primary">Gérer mes prestations</a> }
       </div>
     } @else {
       <ol aria-label="Progression de la réservation">
@@ -71,10 +111,14 @@
           <p>{{ maison.nom }} · {{ maison.ville }} · {{ maison.adresse }}</p>
           <p>Séjour du {{ selection.dateArrivee | date:'d MMM yyyy' }} au {{ selection.dateDepart | date:'d MMM yyyy' }}</p>
           <p><strong>{{ devis.creneau | date:'EEEE d MMMM yyyy à HH:mm' }}</strong> (heure locale)</p>
+          @if (devis.rendezVous) { <p>Rendez-vous · {{ devis.rendezVous }}</p> }
+          @if (devis.dureeMinutes) { <p>Durée · {{ duree(devis.dureeMinutes) }}</p> }
           <p>{{ devis.nombrePlaces }} participant{{ devis.nombrePlaces > 1 ? 's' : '' }} × {{ prix(devis.prixUnitaire) }}</p>
+          @if (devis.invites.length) { <p>Invités extérieurs · {{ devis.invites.join(', ') }}</p> }
+          <p>{{ devis.modifiable ? 'Modification possible avant le ' + (devis.limiteModification | date:'d MMM à HH:mm') : devis.motifModification }}</p>
           @if (devis.participants.length) { <p>Participants · {{ devis.participants.join(', ') }}</p> }
           <div class="total">Total <strong>{{ prix(devis.prixTotal) }}</strong></div>
-          <p class="note">{{ devis.annulable ? 'Annulation possible avant le ' + (devis.limiteAnnulation | date:'d MMMM yyyy à HH:mm') + '.' : 'Le délai d’annulation est dépassé. Cette réservation sera définitive.' }}</p>
+          <p class="note">{{ devis.annulable && !cloturee(devis.limiteAnnulation) ? 'Annulation possible jusqu’au ' + (devis.limiteAnnulation | date:'d MMMM yyyy à HH:mm') + '.' : 'Le préavis est dépassé. Vous pourrez réserver, mais vous ne pourrez plus annuler cette activité.' }}</p>
           <p>Les places sont réservées au moment de la confirmation.</p>
           <div class="actions">
             <button class="mb-btn-outline" [disabled]="envoi" (click)="devis = undefined; erreurEnvoi = ''">Modifier</button>
@@ -97,13 +141,13 @@
         <div class="parcours">
           <div class="pile">
             <h2>Pour quel séjour souhaitez-vous réserver cette prestation ?</h2>
-            @if (compatibles.length === 1) {
+            @if (compatibles.length === 1 && selection) {
               <p>Votre seul séjour disponible est sélectionné.</p>
-            } @else if (compatibles.length > 1) {
+            } @else if (compatibles.length) {
               <p>Sélectionnez votre séjour pour choisir un horaire.</p>
             }
-            @if (souhaite && selection?.id !== souhaite && compatibles.length) {
-              <p class="alerte">Le séjour initial ne convient plus. Vérifiez votre sélection avant de continuer.</p>
+            @if (souhaite && !selection && compatibles.length) {
+              <p class="alerte">Le séjour demandé n’est plus disponible pour cette activité. Choisissez un autre séjour pour continuer.</p>
             }
             <ng-template #carte let-s>
               @let m = maisons[s.hebergementId];
@@ -142,6 +186,9 @@
                   </select>
                 </label>
               } @else { <strong>{{ jour | date:'EEEE d MMMM yyyy' }}</strong> }
+              @if (dateVoulue && !heure) {
+                <p class="alerte">Votre recherche ne correspond plus aux disponibilités de ce séjour. Choisissez un nouvel horaire.</p>
+              }
               <div class="actions" aria-label="Heure locale">
                 @for (h of heures; track h.date) {
                   <button class="mb-btn-outline heure" [disabled]="!!h.motif || envoi" [attr.aria-pressed]="heure === h"
@@ -150,9 +197,15 @@
               </div>
               @if (heure) {
                 <p>{{ heure.placesRestantes }} place{{ heure.placesRestantes > 1 ? 's' : '' }} encore disponible{{ heure.placesRestantes > 1 ? 's' : '' }}</p>
-                <label>Nombre de participants
-                  <input type="number" min="1" step="1" [max]="heure.placesRestantes" [(ngModel)]="places" [disabled]="envoi" />
-                </label>
+                <div class="ligne">
+                  <label for="quantite">Nombre de participants</label>
+                  <div class="quantite">
+                    <button aria-label="Retirer un participant" [disabled]="envoi || places <= 1" (click)="places = places - 1">−</button>
+                    <input id="quantite" [mbControle]="erreurPlaces(places,maximum)" [afficherControle]="true" succes="Places disponibles" type="number" min="1" step="1" [max]="maximum" [(ngModel)]="places" [disabled]="envoi" />
+                    <button aria-label="Ajouter un participant" [disabled]="envoi || places >= maximum" (click)="places = places + 1">+</button>
+                  </div>
+                </div>
+                <app-groupe-prestation [sejour]="selection" [places]="places" [(invites)]="invites" [coches]="participants.length" [envoi]="envoi" />
                 @if (selection.voyageurs.length) {
                   <details>
                     <summary>Préciser qui participe (facultatif)</summary>
@@ -160,14 +213,21 @@
                     @for (nom of selection.voyageurs; track nom) {
                       <label class="actions">
                         <input type="checkbox" [checked]="participants.includes(nom)"
-                          [disabled]="envoi || (!participants.includes(nom) && participants.length >= places)"
+                          [disabled]="envoi || (!participants.includes(nom) && participants.length + invites.length >= places)"
                           (change)="cocher(nom, $any($event.target).checked)" /> {{ nom }}
                       </label>
                     }
                   </details>
                 }
                 @if (participants.length > places) { <p class="alerte">Décochez les participants en trop.</p> }
-                @else if (!valide) { <p class="alerte">Choisissez un nombre entier de 1 à {{ heure.placesRestantes }}.</p> }
+                @if (valide) {
+                  <div class="total" aria-live="polite">{{ places }} × {{ prix(p.prix) }} <strong>{{ prix(places * p.prix) }}</strong></div>
+                  @if (cloturee(heure.limiteAnnulation)) {
+                    <p class="alerte" role="status">Annulation impossible pour ce créneau. Le préavis est déjà dépassé.</p>
+                  } @else {
+                    <p class="conditions">Annulation jusqu’au {{ heure.limiteAnnulation | date:'d MMM yyyy à HH:mm' }} (heure de Tunis). Préavis minimum de 24 h.</p>
+                  }
+                }
                 <button class="mb-btn-primary" [disabled]="envoi || !valide" (click)="envoyer()">{{ envoi ? 'Vérification…' : 'Voir le récapitulatif' }}</button>
               }
             } @else {
@@ -185,6 +245,7 @@
       }
       @if (erreurEnvoi) {
         <div class="alerte" role="alert">{{ erreurEnvoi }}
+          <a routerLink="/voyageur/prestations">Mes prestations</a>
           <button class="mb-btn-outline" (click)="charger()">Actualiser les disponibilités</button>
         </div>
       }

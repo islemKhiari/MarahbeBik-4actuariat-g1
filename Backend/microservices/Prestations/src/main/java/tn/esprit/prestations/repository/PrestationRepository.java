@@ -16,6 +16,7 @@ import java.util.List;
 public interface PrestationRepository
         extends JpaRepository<Prestation, Long> {
     List<Prestation> findByHebergementId(Long hebergementId);
+    List<Prestation> findByHebergementIdIn(List<Long> hebergementIds);
     // Recuperer une prestation avec verrouillage
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Prestation p WHERE p.id = :id")

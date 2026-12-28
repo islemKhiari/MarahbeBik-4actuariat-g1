@@ -11,7 +11,20 @@ export type CategoriePrestation =
 
 export type StatutReservationPrestation = 'CONFIRMEE' | 'ANNULEE';
 
+export interface InfosPrestation {
+  dureeMinutes: number | null;
+  rendezVous: string | null;
+  inclus: string | null;
+  aPrevoir: string | null;
+  photos: string[];
+}
+
+export type Environnement = 'INTERIEUR' | 'EXTERIEUR' | 'MIXTE';
+
 export interface PrestationDTO {
+  environnement?: Environnement | null;
+  alertesMeteo?: string[];
+  infos?: InfosPrestation;
   id: number;
   titre: string;
   description: string;
@@ -24,6 +37,11 @@ export interface PrestationDTO {
   autresHoraires: string[];
   creneaux?: Creneau[];
   delaiAnnulationMinutes: number;
+  delaiAnnulationMois?: number | null;
+  delaiModificationMinutes: number;
+  maxInvites: number | null;
+  ouverteParHote?: boolean;
+  motifSuspension?: string | null;
 }
 
 export interface Creneau {
@@ -31,9 +49,11 @@ export interface Creneau {
   placesRestantes: number;
   motif: string | null;
   limiteAnnulation: string;
+  limiteModification: string;
 }
 
 export interface ChoixSejour {
+  maxInvites: number;
   id: number;
   hebergementId: number;
   dateArrivee: string;
@@ -45,22 +65,27 @@ export interface ChoixSejour {
   creneaux: Creneau[];
 }
 
+export type SejourCatalogue = Pick<ChoixSejour, 'id' | 'hebergementId' | 'dateArrivee' | 'dateDepart' |
+  'nombreVoyageurs'> & { activitesDisponibles: number };
+
 export interface DemandePrestation {
+  revision?: number;
   prestationId: number;
   reservationSejourId: number;
   creneau: string;
   nombrePlaces: number;
   prixUnitaire?: number | null;
   participants?: string[];
+  invites?: string[];
 }
 
 export interface OffreHote {
   prestation: PrestationDTO;
-  reservations: Pick<ReservationPrestationDTO, 'nomVoyageur' | 'participants' | 'nombrePlaces' |
+  reservations: Pick<ReservationPrestationDTO, 'nomVoyageur' | 'invites' | 'participants' | 'nombrePlaces' |
     'creneau' | 'prixTotal' | 'statut' | 'terminee'>[];
 }
 
-export type FormulaireOffre = Omit<PrestationDTO, 'id' | 'creneaux' | 'delaiAnnulationMinutes'>;
+export type FormulaireOffre = Omit<PrestationDTO, 'id' | 'creneaux'>;
 
 export interface PrestationDetailResponse {
   prestation: PrestationDTO;
@@ -69,6 +94,12 @@ export interface PrestationDetailResponse {
 
 export interface ReservationPrestationDTO extends DemandePrestation {
   id: number;
+  photo?: string | null;
+  rendezVous?: string | null;
+  dureeMinutes?: number | null;
+  debutUtc?: string | null;
+  finUtc?: string | null;
+  enCours?: boolean;
   titre: string;
   hebergementId: number;
   nomVoyageur: string | null;
@@ -79,10 +110,15 @@ export interface ReservationPrestationDTO extends DemandePrestation {
   maximumPlaces: number;
   participants: string[];
   tarifModification: number;
+  invites: string[];
+  motifModification: string | null;
+  arriveeLe: string | null;
+  historique: {instantAction: string; action: string; horaire: string; places: number; externes: number; montant: number | null}[];
   modifiable: boolean;
   annulable: boolean;
   terminee: boolean;
   limiteAnnulation: string;
+  limiteModification: string;
 }
 
 export interface ReservationPrestationDetailResponse {

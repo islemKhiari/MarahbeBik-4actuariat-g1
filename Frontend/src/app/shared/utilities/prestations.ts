@@ -3,7 +3,9 @@ import type { ChoixSejour, Creneau, PrestationDTO } from '../models/prestation.m
 
 export function choixInitial(sejours: ChoixSejour[], souhaite?: number) {
   const compatibles = sejours.filter(s => !s.motif);
-  return compatibles.length === 1 ? compatibles[0] : compatibles.find(s => s.id === souhaite);
+  // Ne jamais basculer vers un autre séjour sans un choix explicite.
+  if (souhaite) return compatibles.find(s => s.id === souhaite);
+  return compatibles.length === 1 ? compatibles[0] : undefined;
 }
 
 // Les anciennes réponses comportent une date, sans état des places par horaire.
@@ -19,6 +21,35 @@ export function prochain(p: PrestationDTO) {
 
 export function dateCatalogue(p: PrestationDTO) {
   return horairesConnus(p) ? prochain(p)?.date ?? '9999' : p.date || '9999';
+}
+
+export function duree(minutes?: number | null) {
+  if (!minutes) return '';
+  if (minutes < 60) return minutes + ' min';
+  const reste = minutes % 60;
+  return Math.floor(minutes / 60) + ' h' + (reste ? ' ' + String(reste).padStart(2,'0') : '');
+}
+
+export function normaliser(texte: string) {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+export function filtrerHoraires(p: PrestationDTO, date: string, places: number | null): PrestationDTO | null {
+  if (!date && !places) return p;
+  if (!horairesConnus(p)) return null;
+  const creneaux = p.creneaux.filter(c =>
+    (!date || c.date.slice(0, 10) === date) &&
+    (!places || (!c.motif && c.placesRestantes >= places)));
+  return creneaux.length ? { ...p, creneaux } : null;
+}
+
+export function photoValide(url: string): boolean {
+  if (!url || url.length > 1024 || /[\s\\]/.test(url)) return false;
+  if (/^\/assets\/prestations\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|avif|webp)$/i.test(url)) return true;
+  try {
+    const parsed = new URL(url);
+    return /^https:\/\//i.test(url) && !!parsed.hostname && !parsed.username && !parsed.password;
+  } catch { return false; }
 }
 
 export function montant(prix: number | null) {

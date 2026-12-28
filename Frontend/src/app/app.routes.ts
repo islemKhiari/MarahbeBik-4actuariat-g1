@@ -59,10 +59,8 @@ export const routes: Routes = [
       },
       {
         path: 'hote/prestations',
-        canActivate: [roleGuard(['HOTE'])],
-        loadComponent: () => import('./features/hote/prestations-hote.component').then(
-          m => m.PrestationsHoteComponent
-        ),
+        pathMatch: 'full',
+        redirectTo: '/proprietaire/dashboard',
       },
       {
         path: 'a-propos',
