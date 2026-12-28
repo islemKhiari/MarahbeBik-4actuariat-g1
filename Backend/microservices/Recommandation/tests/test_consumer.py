@@ -9,7 +9,7 @@ P = {'voyageurId': 'voyageur-1', 'destination': 'Tunis', 'budgetMin': 50, 'budge
 
 @pytest.fixture
 def app():
-    instance = create_app(Settings(database_url='sqlite://', eureka_enabled=False, rabbitmq_enabled=False))
+    instance = create_app(Settings(database_url='sqlite://', eureka_enabled=False, rabbitmq_enabled=False, security_enabled=False))
     with TestClient(instance) as client:
         yield instance, client
 

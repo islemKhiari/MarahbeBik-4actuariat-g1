@@ -16,6 +16,9 @@ class Settings:
     rabbitmq_port: int = 5672
     rabbitmq_username: str = "guest"
     rabbitmq_password: str = "guest"
+    security_enabled: bool = True
+    keycloak_issuer_uri: str = "http://localhost:8099/realms/MarhbaBiik"
+    keycloak_jwk_set_uri: str = "http://localhost:8099/realms/MarhbaBiik/protocol/openid-connect/certs"
 
     @classmethod
     def from_env(cls):
@@ -33,4 +36,7 @@ class Settings:
             rabbitmq_port=int(os.getenv("RABBITMQ_PORT", str(cls.rabbitmq_port))),
             rabbitmq_username=os.getenv("RABBITMQ_USERNAME", cls.rabbitmq_username),
             rabbitmq_password=os.getenv("RABBITMQ_PASSWORD", cls.rabbitmq_password),
+            security_enabled=os.getenv("SECURITY_ENABLED", "true").lower() == "true",
+            keycloak_issuer_uri=os.getenv("KEYCLOAK_ISSUER_URI", cls.keycloak_issuer_uri),
+            keycloak_jwk_set_uri=os.getenv("KEYCLOAK_JWK_SET_URI", cls.keycloak_jwk_set_uri),
         )

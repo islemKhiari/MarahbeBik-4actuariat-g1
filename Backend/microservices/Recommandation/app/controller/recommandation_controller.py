@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, Response, Request
 from sqlalchemy.orm import Session
 from app.config.database import get_db
+from app.config.security import require_roles
 from app.dto.recommandation_dto import RecommandationRequest, RecommandationResponse
 from app.service.recommandation_service import RecommandationService
 
@@ -15,7 +16,8 @@ router = APIRouter(
     "/port",
     summary="Identifier le port de l'instance",
     description="Afficher le port de l'instance Recommandation ayant traite la requete afin de tester le Load Balancing.",
-    response_description="Port de l'instance retourne avec succes"
+    response_description="Port de l'instance retourne avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "HOTE", "ADMIN"))]
 )
 def get_port(request: Request):
     return f"Reponse depuis Recommandation - Port : {request.scope['server'][1]}"
@@ -27,7 +29,8 @@ def get_port(request: Request):
     status_code=201,
     summary="Creer une recommandation",
     description="Ajouter une nouvelle recommandation.",
-    response_description="Recommandation creee avec succes"
+    response_description="Recommandation creee avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "ADMIN"))]
 )
 def create(dto: RecommandationRequest, db: Session = Depends(get_db)):
     return RecommandationService(db).create(dto)
@@ -38,7 +41,8 @@ def create(dto: RecommandationRequest, db: Session = Depends(get_db)):
     response_model=list[RecommandationResponse],
     summary="Lister les recommandations",
     description="Recuperer la liste de toutes les recommandations.",
-    response_description="Liste des recommandations recuperee avec succes"
+    response_description="Liste des recommandations recuperee avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "HOTE", "ADMIN"))]
 )
 def find_all(db: Session = Depends(get_db)):
     return RecommandationService(db).find_all()
@@ -49,7 +53,8 @@ def find_all(db: Session = Depends(get_db)):
     response_model=RecommandationResponse,
     summary="Rechercher une recommandation par ID",
     description="Recuperer les informations d'une recommandation a partir de son identifiant.",
-    response_description="Recommandation recuperee avec succes"
+    response_description="Recommandation recuperee avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "HOTE", "ADMIN"))]
 )
 def find_by_id(identifiant: int, db: Session = Depends(get_db)):
     return RecommandationService(db).find_by_id(identifiant)
@@ -60,7 +65,8 @@ def find_by_id(identifiant: int, db: Session = Depends(get_db)):
     response_model=RecommandationResponse,
     summary="Modifier une recommandation",
     description="Mettre a jour les informations d'une recommandation existante.",
-    response_description="Recommandation modifiee avec succes"
+    response_description="Recommandation modifiee avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "ADMIN"))]
 )
 def update(identifiant: int, dto: RecommandationRequest, db: Session = Depends(get_db)):
     return RecommandationService(db).update(identifiant, dto)
@@ -72,7 +78,8 @@ def update(identifiant: int, dto: RecommandationRequest, db: Session = Depends(g
     response_class=Response,
     summary="Supprimer une recommandation",
     description="Supprimer une recommandation a partir de son identifiant.",
-    response_description="Recommandation supprimee avec succes"
+    response_description="Recommandation supprimee avec succes",
+    dependencies=[Depends(require_roles("VOYAGEUR", "ADMIN"))]
 )
 def delete(identifiant: int, db: Session = Depends(get_db)):
     RecommandationService(db).delete(identifiant)

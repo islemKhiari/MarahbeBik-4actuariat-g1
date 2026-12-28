@@ -34,12 +34,23 @@ def configure_openapi(app: FastAPI):
             }
         ]
 
-        # Serveurs specifiques pour Health et Info
+        # Schema de securite Bearer JWT (Keycloak)
+        components = schema.setdefault("components", {})
+        security_schemes = components.setdefault("securitySchemes", {})
+        security_schemes["bearerAuth"] = {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT"
+        }
+        schema["security"] = [{"bearerAuth": []}]
+
+        # Serveurs specifiques pour Health et Info (publics, sans JWT)
         for path in ("/actuator/health", "/actuator/info"):
 
             operation = schema.get("paths", {}).get(path, {}).get("get")
 
             if operation is not None:
+                operation["security"] = []
                 operation["servers"] = [
                     {
                         "url": "http://localhost:8089/ms5",

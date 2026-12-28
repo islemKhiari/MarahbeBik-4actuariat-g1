@@ -39,6 +39,7 @@ def create_app(settings=None):
             engine.dispose()
     app = FastAPI(title="Recommandation Microservice API", version="1.0.0",
                   description="CRUD des preferences et recommandations (MS5).", lifespan=lifespan)
+    app.state.settings = settings
     app.state.eureka = eureka
     register_handlers(app)
     configure_openapi(app)
