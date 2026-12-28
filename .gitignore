@@ -2,6 +2,11 @@
 .idea_backup/
 desktop.ini
 
+# Local environment secrets and per-developer overrides
+.env
+.env.*
+!.env.example
+
 # IntelliJ IDEA
 .idea/
 **/.idea/
