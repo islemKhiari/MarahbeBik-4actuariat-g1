@@ -70,6 +70,8 @@
           <p class="desc">{{ maison.description || 'Aucune description renseignée.' }}</p>
         </section>
 
+        <app-meteo-maison [maisonId]="maison.id"></app-meteo-maison>
+
         <!-- Sélection des chambres MS1 -->
         <section class="block" id="chambres">
           <h2>Choisissez votre chambre ({{ maison.chambres.length || 0 }})</h2>
