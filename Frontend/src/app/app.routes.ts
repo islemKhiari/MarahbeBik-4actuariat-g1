@@ -250,6 +250,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'calendrier',
+        data: { title: 'Calendrier' },
+        loadComponent: () =>
+          import('./features/backoffice/proprietaire/calendrier/proprietaire-calendrier.component').then(
+            (m) => m.ProprietaireCalendrierComponent
+          ),
+      },
+      {
         path: 'avis',
         data: { title: 'Avis sur mes biens' },
         loadComponent: () =>

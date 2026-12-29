@@ -184,6 +184,8 @@ services:
       RABBITMQ_PASSWORD: guest
       MS1_URL: http://ms1-hebergement:8082
       MS4_URL: http://ms4-avis:8085
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
     depends_on:
       eureka:
         condition: service_healthy
