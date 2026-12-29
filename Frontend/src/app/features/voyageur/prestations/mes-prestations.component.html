@@ -1,6 +1,32 @@
+<dialog #fenetreBillet class="billet" aria-label="Mon billet de prestation"
+  (close)="fermerBillet()" (click)="$event.target === fenetreBillet && fenetreBillet.close()">
+  <header>
+    <span>MarahbeBik &nbsp; / &nbsp; Mon billet</span>
+    <button type="button" aria-label="Fermer le billet" autofocus (click)="fenetreBillet.close()">×</button>
+  </header>
+  @if (billet; as b) {
+    <section>
+      <h2>{{ b.lignes[1] }}</h2>
+      <strong>{{ b.lignes[2] }}</strong>
+      @if (b.lignes.length === 6) { <p>{{ b.lignes[3] }}</p> }
+      <span class="prix">{{ b.lignes[b.lignes.length-2] }}</span>
+      <div class="scan">
+        <img [src]="'data:image/png;base64,'+b.png" alt="QR contenant les détails du billet" />
+        <small>{{ b.lignes[b.lignes.length-1] }}</small>
+      </div>
+      <small>Ce billet récapitule votre réservation. Après une modification, téléchargez le nouveau billet.</small>
+    </section>
+    <footer>
+      <button type="button" class="mb-btn-primary" (click)="telechargerBillet('billet')">Télécharger le billet</button>
+      <button type="button" class="mb-btn-outline" (click)="telechargerBillet('qr')">Télécharger le QR seul</button>
+      @if (erreurBillet) { <small role="alert">{{ erreurBillet }}</small> }
+      <small>Gardez votre billet sur votre téléphone pour le consulter hors connexion.</small>
+    </footer>
+  } @else { <section role="status">Préparation du billet…</section> }
+</dialog>
 <section class="pile">
   <div class="ligne">
-    <h1>Mes prestations</h1>
+    <div><span class="kicker">Mon programme</span><h1>Mes prestations</h1></div>
     <a routerLink="/prestations" class="mb-btn-primary">Découvrir les activités</a>
   </div>
   @if (chargement) {
@@ -9,43 +35,98 @@
     <app-empty-state title="Impossible de charger vos prestations" [message]="erreur"
       icon="cloud_off" actionLabel="Réessayer" (action)="charger()" />
   } @else if (!lignes.length) {
-    <app-empty-state title="Aucune activité réservée" message="Retrouvez ici les activités que vous réservez pendant vos séjours." />
+    <app-empty-state title="Aucune activité réservée" message="Vos prochaines activités apparaîtront ici après confirmation." />
   } @else {
-    <div class="actions" aria-label="Filtrer mes réservations">
+    @if (prochaines.length) {
+      <div class="ligne compte">
+        <div><strong>{{ prochaines.length }} activité{{ prochaines.length > 1 ? 's' : '' }} à venir</strong>
+          <p>Prochain rendez-vous le {{ prochaines[0].creneau | date:'EEEE d MMMM à HH:mm' }}.</p>
+        </div>
+        @if (total !== null) { <div>Budget à venir · <strong>{{ prix(total) }}</strong></div> }
+      </div>
+    }
+    @if (total && prochaines.length > 1) {
+      <details class="budget"><summary>Répartition de mon budget à venir</summary>
+        @for (item of prochaines; track item.id) {
+          <div class="ligne"><span>{{ item.titre }} · {{ item.creneau | date:'dd/MM' }}</span><strong>{{ prix(item.prixTotal) }}</strong></div>
+          <progress [attr.aria-label]="item.titre" [value]="item.prixTotal ?? 0" [max]="total"></progress>
+        }
+      </details>
+    }
+    <input class="recherche" type="search" placeholder="Rechercher une activité ou un lieu" aria-label="Rechercher une réservation"
+      [(ngModel)]="recherche" [disabled]="envoi" (ngModelChange)="action = null" />
+    <div class="actions onglets" aria-label="Filtrer mes réservations">
       @for (titre of onglets; track titre) {
+        @if (titre !== 'En cours' || nombre(titre)) {
         <button class="mb-btn-outline" [attr.aria-pressed]="onglet === titre" [disabled]="envoi"
-          (click)="onglet = titre; action = null">{{ titre }}</button>
+          (click)="onglet = titre; action = null">{{ titre }} ({{ nombre(titre) }})</button>
+        }
       }
     </div>
     @for (r of visibles; track r.id) {
-      <article class="panel">
-        <div class="ligne">
-          <h2>{{ r.titre }}</h2>
-          <app-status-badge [status]="groupe(r) === 'Terminées' ? 'TERMINEE' : r.statut" />
+      <article class="panel" [class.annulee]="r.statut === 'ANNULEE'">
+        <div class="fiche">
+          @if (r.photo) {
+            <app-photo-prestation [url]="r.photo" [titre]="r.titre" />
+          } @else {
+            <div class="jour" aria-hidden="true"><b>{{ r.creneau | date:'dd' }}</b>{{ r.creneau | date:'MMM' }}</div>
+          }
+          <div class="details">
+            <div class="ligne">
+              <h2>{{ r.titre }}</h2>
+              @if (r.enCours) { <span class="encours">En cours</span> }
+              @else { <app-status-badge [status]="groupe(r) === 'Terminées' ? 'TERMINEE' : r.statut" /> }
+            </div>
+            <div class="ligne">
+              <p>{{ r.creneau | date:'EEEE d MMMM yyyy à HH:mm' }} · {{ r.nombrePlaces }} participant{{ r.nombrePlaces > 1 ? 's' : '' }}</p>
+              <strong>{{ prix(r.prixTotal) }}</strong>
+            </div>
+            @if (r.rendezVous || r.dureeMinutes) {
+              <p>{{ r.rendezVous }}{{ r.rendezVous && r.dureeMinutes ? ' · ' : '' }}{{ duree(r.dureeMinutes) }}</p>
+            }
+          </div>
         </div>
-        <div class="ligne">
-          <p>{{ r.creneau | date:'EEEE d MMMM yyyy à HH:mm' }} · {{ r.nombrePlaces }} participant{{ r.nombrePlaces > 1 ? 's' : '' }}</p>
-          <strong>{{ prix(r.prixTotal) }}</strong>
-        </div>
+        @if (r.arriveeLe) { <strong>Arrivée enregistrée le {{ r.arriveeLe | date:'d MMM à HH:mm' }}</strong> }
         @if (ouverte !== r.id || !action) {
           <div class="actions">
             <button class="mb-btn-outline" [disabled]="envoi" (click)="ouvrir(r, 'detail')">Voir le détail</button>
-            @if (r.modifiable) {
-              <button class="mb-btn-outline" [disabled]="envoi" (click)="ouvrir(r, 'modifier')">Modifier les places</button>
+            @if (!r.arriveeLe && !r.terminee && r.statut === 'CONFIRMEE') {
+              <button class="mb-btn-primary" [disabled]="envoi" (click)="afficherBillet(r,fenetreBillet)">Mon billet QR</button>
             }
-            @if (r.annulable) {
+            @if (r.terminee || r.statut === 'ANNULEE') {
+              <a class="mb-btn-outline" [routerLink]="['/prestations', r.prestationId]" [queryParams]="{places:r.nombrePlaces}">Réserver à nouveau</a>
+            }
+            @if (r.modifiable) {
+              <button class="mb-btn-outline" [disabled]="envoi" (click)="ouvrir(r, 'modifier')">Modifier la réservation</button>
+            }
+            @if (!r.modifiable && groupe(r) === 'À venir') { <small>{{ r.motifModification }}</small> }
+            @if (r.debutUtc && groupe(r) === 'À venir') { <button class="mb-btn-outline" [disabled]="envoi" (click)="exporter(r)">Ajouter à mon agenda</button> }
+            @if (r.annulable && !cloturee(r.limiteAnnulation)) {
               <button class="mb-btn-danger" [disabled]="envoi" (click)="ouvrir(r, 'annuler')">Annuler</button>
+            } @else if (!r.arriveeLe && groupe(r) === 'À venir') {
+              <small>Annulation fermée depuis le {{ r.limiteAnnulation | date:'dd/MM/yyyy à HH:mm' }}.</small>
             }
           </div>
         } @else {
           @if (action === 'detail') {
             <p>Réservée le {{ r.dateReservation | date:'dd MMMM yyyy à HH:mm' }} · {{ prix(r.prixUnitaire) }} par personne</p>
+            @if (r.invites.length) { <p>Invités extérieurs · {{ r.invites.join(', ') }}</p> }
+            @if (r.modifiable) { <p>Modification possible avant le {{ r.limiteModification | date:'d MMMM à HH:mm' }}.</p> }
+            @if (r.historique.length) {
+              <details><summary>Historique de la réservation</summary>
+                @for (h of r.historique; track $index) {
+                  <p><b>{{ h.action }}</b> le {{ h.instantAction | date:'dd/MM/yyyy à HH:mm' }} · séance du {{ h.horaire | date:'dd/MM à HH:mm' }} · {{ h.places }} place(s) dont {{ h.externes }} invité(s) · {{ prix(h.montant) }}</p>
+                }
+              </details>
+            }
             @if (r.participants.length) { <p>Participants · {{ r.participants.join(', ') }}</p> }
-            @if (r.annulable) { <p>Annulation possible avant le {{ r.limiteAnnulation | date:'d MMMM yyyy à HH:mm' }}.</p> }
+            @if (r.annulable && !cloturee(r.limiteAnnulation)) { <p>Annulation possible jusqu’au {{ r.limiteAnnulation | date:'d MMMM yyyy à HH:mm' }}.</p> }
             @if (detailEnCours === r.id) { <p role="status">Recherche de votre séjour…</p> }
             @if (details[r.id]; as d) {
               @if (d.sejour; as s) { <p>Séjour du {{ s.dateArrivee | date:'d MMM yyyy' }} au {{ s.dateDepart | date:'d MMM yyyy' }}</p> }
               <p>{{ d.prestation.description }}</p>
+              @if (d.prestation.infos?.inclus; as inclus) { <p>Inclus · {{ inclus }}</p> }
+              @if (d.prestation.infos?.aPrevoir; as materiel) { <p>À prévoir · {{ materiel }}</p> }
             }
             <div class="actions">
               <a [routerLink]="['/hebergements', r.hebergementId]">Voir la maison</a>
@@ -53,41 +134,77 @@
               <button class="mb-btn-outline" (click)="action = null">Fermer</button>
             </div>
           }
-          @if (action === 'modifier') {
+          @if (action === 'modifier' && detailEnCours === r.id) { <p role="status">Vérification des horaires et des places…</p> }
+          @if (action === 'modifier' && options) {
             <div class="modif pile">
-              <label>Nombre de participants ({{ r.maximumPlaces }} au maximum)
-                <input type="number" min="1" [max]="r.maximumPlaces" [(ngModel)]="places" [disabled]="envoi" />
+              <label>Date et heure de l’activité
+                <select [(ngModel)]="horaire" [disabled]="envoi" (ngModelChange)="erreurAction = ''">
+                  @for (c of options.creneaux; track c.date) {
+                    <option [value]="c.date" [disabled]="!!c.motif || !c.placesRestantes">
+                      {{ c.date | date:'EEEE d MMM yyyy à HH:mm' }} {{ c.date === r.creneau ? '· Actuel' : '' }} {{ c.motif || '' }}
+                    </option>
+                  }
+                </select>
               </label>
-              @for (nom of r.participants; track nom) {
-                <label class="actions"><input type="checkbox" [disabled]="envoi" [checked]="participants.includes(nom)" (change)="basculer(nom)" /> {{ nom }}</label>
+              @if (horaire !== r.creneau && creneau) {
+                <p class="note">Vos places actuelles restent réservées jusqu’à l’enregistrement du nouvel horaire.
+                  Modification avant le {{ creneau.limiteModification | date:'d MMM yyyy à HH:mm' }}.
+                  Nouvelle limite d’annulation le {{ creneau.limiteAnnulation | date:'d MMM yyyy à HH:mm' }}.</p>
               }
-              @if (participants.length > places) { <p class="alerte">Décochez les participants en trop.</p> }
-              @else if (!valide(r)) { <p class="alerte">Indiquez un nombre entier compris entre 1 et {{ r.maximumPlaces }}.</p> }
-              @else if (r.prixUnitaire != null) { <p>Total prévu · {{ prix(r.prixUnitaire * places) }}</p> }
-              @else { <p class="note">Le tarif initial est inconnu. Nouveau total au tarif actuel · {{ prix(r.tarifModification * places) }}.</p> }
+              <label>Nombre de participants ({{ maximum }} au maximum)
+                <input [mbControle]="erreurPlaces(places,maximum)" [afficherControle]="true" succes="Nombre de places valide" type="number" min="1" [max]="maximum" [(ngModel)]="places" [disabled]="envoi" />
+              </label>
+              <app-groupe-prestation [sejour]="options" [places]="places" [(invites)]="invites" [coches]="participants.length" [envoi]="envoi" />
+              @if (options.voyageurs.length) { <h3>Participants du séjour</h3><p>Les noms cochés sont visibles par l’hôte.</p> }
+              @for (nom of options.voyageurs; track nom) {
+                <label class="actions"><input type="checkbox" [disabled]="envoi || (!participants.includes(nom) && participants.length + invites.length >= places)" [checked]="participants.includes(nom)" (change)="basculer(nom)" /> {{ nom }}</label>
+              }
+              @if (absents.length) {
+                <div class="alerte">Certains noms ne figurent plus dans votre séjour.
+                  <button class="mb-btn-outline" [disabled]="envoi" (click)="participants = []">Revoir les participants</button>
+                </div>
+              }
+              @else if (participants.length > places) { <p class="alerte">Décochez les participants en trop.</p> }
+              @else if (!erreurPlaces(places,maximum) && r.prixUnitaire != null) { <div class="note" aria-live="polite">
+                <p>Avant · {{ r.nombrePlaces }} place(s) · {{ prix(r.prixTotal) }}</p>
+                <strong>Après · {{ places }} place(s) · {{ prix(r.prixUnitaire * places) }}</strong>
+                @if (places !== r.nombrePlaces) { <p>Écart · {{ places > r.nombrePlaces ? '+' : '' }}{{ prix((places-r.nombrePlaces)*r.prixUnitaire) }}</p> }
+              </div> }
+              @else if (!erreurPlaces(places,maximum)) { <p class="note">Le tarif initial est inconnu. Nouveau total au tarif actuel · {{ prix(r.tarifModification * places) }}.</p> }
               <div class="actions">
-                <button class="mb-btn-primary" [disabled]="envoi || !valide(r) || (places === r.nombrePlaces && participants.length === r.participants.length)" (click)="confirmer(r)">Enregistrer</button>
+                <button class="mb-btn-primary" [disabled]="envoi || !valide() || !change(r)" (click)="confirmer(r)">Enregistrer</button>
                 <button class="mb-btn-outline" [disabled]="envoi" (click)="action = null">Retour</button>
               </div>
             </div>
           }
+          @if (action === 'modifier' && !options) {
+            <button class="mb-btn-outline" (click)="action = null">Retour</button>
+          }
           @if (action === 'annuler') {
             <div class="annulation pile">
               <h3>Annuler votre réservation pour {{ r.titre }} ?</h3>
-              <p>Vos places seront libérées. Votre séjour reste confirmé.</p>
+              <p>Le {{ r.creneau | date:'EEEE d MMMM yyyy à HH:mm' }}, pour {{ r.nombrePlaces }} personne{{ r.nombrePlaces > 1 ? 's' : '' }}.</p>
+              <p>Annulation jusqu’au {{ r.limiteAnnulation | date:'dd/MM/yyyy à HH:mm' }} (heure de Tunis).</p>
+              @if (cloturee(r.limiteAnnulation)) { <p class="alerte" role="status">Le délai vient d’expirer.</p> }
+              <p>Vos places seront libérées. Cette action ne modifie pas votre séjour.</p>
               <div class="actions">
                 <button class="mb-btn-outline" [disabled]="envoi" (click)="action = null">Garder ma réservation</button>
-                <button class="mb-btn-danger" [disabled]="envoi" (click)="confirmer(r)">Confirmer l’annulation</button>
+                <button class="mb-btn-danger" [disabled]="envoi || cloturee(r.limiteAnnulation)" (click)="confirmer(r)">Confirmer l’annulation</button>
               </div>
             </div>
           }
           @if (erreurAction) {
             <div class="alerte" role="alert">{{ erreurAction }}
-              <button class="mb-btn-outline" (click)="action === 'detail' ? ouvrir(r, 'detail') : charger()">Réessayer</button>
+              <button class="mb-btn-outline" (click)="action === 'detail' ? ouvrir(r, 'detail') : charger()">Actualiser</button>
             </div>
           }
         }
       </article>
-    } @empty { <p class="note">Aucune prestation dans cette catégorie.</p> }
+    } @empty {
+      <div class="note ligne">
+        <span>{{ recherche.trim() ? 'Aucune réservation ne correspond à votre recherche.' : 'Aucune réservation dans cette catégorie.' }}</span>
+        <button type="button" class="mb-btn-outline" (click)="recherche='';onglet='Toutes';action=null">Tout afficher</button>
+      </div>
+    }
   }
 </section>

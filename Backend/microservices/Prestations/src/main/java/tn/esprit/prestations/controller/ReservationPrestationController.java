@@ -2,6 +2,7 @@ package tn.esprit.prestations.controller;
 
 import tn.esprit.prestations.dto.ReservationPrestationDTO;
 import tn.esprit.prestations.dto.ChoixSejour;
+import tn.esprit.prestations.dto.SejourCatalogue;
 import tn.esprit.prestations.dto.PrestationDTO;
 import tn.esprit.prestations.dto.ReservationResponse;
 import tn.esprit.prestations.dto.ReservationPrestationDetailResponse;
@@ -35,6 +36,13 @@ public class ReservationPrestationController {
     private final ReservationPrestationService reservationService;
     private final ReservationClient reservationClient;
 
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @PostMapping("/{id}/billet")
+    public ResponseEntity<tn.esprit.prestations.dto.Billet> billet(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(reservationService.billet(id));
+    }
+
     // =====================================================
     // Communication synchrone avec MS2 via OpenFeign
     // =====================================================
@@ -46,6 +54,13 @@ public class ReservationPrestationController {
     }
 
     @PreAuthorize("hasRole('VOYAGEUR')")
+    @GetMapping("/mes-sejours")
+    @Operation(summary = "Mes séjours confirmés et le nombre d’activités disponibles pour chacun")
+    public List<SejourCatalogue> sejoursCatalogue() {
+        return reservationService.sejoursCatalogue();
+    }
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
     @GetMapping("/sejours-disponibles/{prestationId}")
     public List<ChoixSejour> sejours(@PathVariable Long prestationId) {
         return reservationService.sejours(prestationId);
@@ -53,8 +68,15 @@ public class ReservationPrestationController {
 
     @PreAuthorize("hasRole('VOYAGEUR')")
     @GetMapping("/disponibles/{sejourId}")
-    public List<PrestationDTO> disponibles(@PathVariable Long sejourId) {
-        return reservationService.disponibles(sejourId);
+    public List<PrestationDTO> disponibles(@PathVariable Long sejourId, @RequestParam(required=false) Integer places) {
+        return reservationService.disponibles(sejourId, places);
+    }
+
+    @PreAuthorize("hasRole('VOYAGEUR')")
+    @GetMapping("/{id}/options-modification")
+    @Operation(summary = "Horaires et participants disponibles pour modifier sa réservation")
+    public ChoixSejour options(@PathVariable Long id) {
+        return reservationService.optionsModification(id);
     }
 
     @PreAuthorize("hasRole('VOYAGEUR')")
@@ -240,9 +262,10 @@ public class ReservationPrestationController {
     @PreAuthorize("hasAnyRole('VOYAGEUR','ADMIN')")
     @PatchMapping("/{id}/annuler")
     public ResponseEntity<ReservationPrestationDTO> annuler(
-            @PathVariable("id") Long id) {
+            @PathVariable("id") Long id,
+            @RequestParam(name = "revision", required = false) Long revision) {
 
         return ResponseEntity.ok(
-                reservationService.annulerReservation(id));
+                reservationService.annulerReservation(id, revision));
     }
 }

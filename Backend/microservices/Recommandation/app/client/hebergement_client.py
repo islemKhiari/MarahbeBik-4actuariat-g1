@@ -5,14 +5,15 @@ from app.config.settings import settings
 class HebergementClient:
     """Client HTTPX pour communiquer avec MS1 (Hebergement)"""
     
-    def __init__(self):
+    def __init__(self, token: Optional[str] = None):
         self.base_url = settings.ms1_url
+        self._headers = {"Authorization": token} if token else {}
         self.client = httpx.AsyncClient(timeout=30.0)
     
     async def get_maison(self, maison_id: int) -> Optional[dict]:
         """Récupérer une maison par ID"""
         try:
-            response = await self.client.get(f"{self.base_url}/api/maisons/{maison_id}")
+            response = await self.client.get(f"{self.base_url}/api/maisons/{maison_id}", headers=self._headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as e:
@@ -32,7 +33,7 @@ class HebergementClient:
             if budget_max:
                 params["budgetMax"] = budget_max
             
-            response = await self.client.get(f"{self.base_url}/api/maisons", params=params)
+            response = await self.client.get(f"{self.base_url}/api/maisons", params=params, headers=self._headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as e:
@@ -42,7 +43,7 @@ class HebergementClient:
     async def get_chambre(self, chambre_id: int) -> Optional[dict]:
         """Récupérer une chambre par ID"""
         try:
-            response = await self.client.get(f"{self.base_url}/api/chambres/{chambre_id}")
+            response = await self.client.get(f"{self.base_url}/api/chambres/{chambre_id}", headers=self._headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as e:
@@ -52,7 +53,7 @@ class HebergementClient:
     async def get_chambres_par_maison(self, maison_id: int) -> List[dict]:
         """Récupérer les chambres d'une maison"""
         try:
-            response = await self.client.get(f"{self.base_url}/api/maisons/{maison_id}/chambres")
+            response = await self.client.get(f"{self.base_url}/api/maisons/{maison_id}/chambres", headers=self._headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as e:

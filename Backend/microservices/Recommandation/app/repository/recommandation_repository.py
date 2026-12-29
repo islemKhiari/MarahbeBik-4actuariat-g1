@@ -12,6 +12,10 @@ class RecommandationRepository:
         return self.db.scalars(select(Recommandation).where(Recommandation.hebergementId == hebergement_id)).all()
     def exists_by_preference_id(self, identifiant):
         return self.db.scalar(select(Recommandation.idRecommendation).where(Recommandation.idPreference == identifiant).limit(1)) is not None
+    def find_by_preference_id(self, identifiant):
+        return self.db.scalars(select(Recommandation).where(Recommandation.idPreference == identifiant)).all()
+    def find_by_voyageur_id(self, voyageur_id):
+        return self.db.scalars(select(Recommandation).where(Recommandation.voyageurId == voyageur_id).order_by(Recommandation.scoreGlobal.desc())).all()
     def save(self, entity):
         self.db.add(entity)
         self.db.flush()

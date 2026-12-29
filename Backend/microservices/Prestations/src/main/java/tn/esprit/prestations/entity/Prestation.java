@@ -34,9 +34,40 @@ public class Prestation {
 
     private LocalDateTime date;
 
+    @Column(name = "duree_minutes")
+    private Integer dureeMinutes;
+
+    @Column(length = 12)
+    private String environnement;
+
+    @Column(name = "alertes_meteo", columnDefinition = "TEXT")
+    private String alertesMeteo;
+    @Column(name = "rendez_vous")
+    private String rendezVous;
+    @Column(length = 600)
+    private String inclus;
+    @Column(name = "a_prevoir", length = 600)
+    private String aPrevoir;
+    // Une adresse validée par ligne, dans l’ordre de la galerie.
+    @Column(name = "photos_urls", columnDefinition = "TEXT")
+    private String photosUrls;
+
     // Une valeur nulle désigne une offre antérieure à l'ajout de ce champ.
     private Boolean active;
+    @Column(name = "motif_suspension", length = 300)
+    private String motifSuspension;
 
+    // null conserve la capacité comme seule borne pour les anciennes offres.
+    @Column(name = "max_invites")
+    private Integer maxInvites;
+    @Column(name = "delai_modification_minutes")
+    private Long delaiModificationMinutes;
+    @Column(name = "delai_annulation_minutes")
+    private Long delaiAnnulationMinutes;
+    @Column(name = "delai_annulation_mois")
+    private Integer delaiAnnulationMois;
+
+    @org.hibernate.annotations.BatchSize(size = 32)
     @ElementCollection
     @CollectionTable(name = "prestations_horaires", joinColumns = @JoinColumn(name = "prestation_id"))
     @Column(name = "debut", nullable = false)
@@ -57,6 +88,7 @@ public class Prestation {
     private CategoriePrestation categorie;
 
     // Relation interne au MS3 (1 vers 0..*)
+    @org.hibernate.annotations.BatchSize(size = 32)
     @OneToMany(mappedBy = "prestation", fetch = FetchType.LAZY)
     private List<ReservationPrestation> reservations = new ArrayList<>();
 }

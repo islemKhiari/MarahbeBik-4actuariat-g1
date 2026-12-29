@@ -1,0 +1,96 @@
+<section class="prestations-page">
+  <header class="banniere">
+    <div>
+      <span class="kicker">Prestations touristiques</span>
+      <h1>Trouvez votre prochaine activité</h1>
+      <p>Découvrez les prestations disponibles selon vos envies, votre ville et votre budget.</p>
+    </div>
+  </header>
+
+  <div class="filtres" role="search" aria-label="Filtrer les activités">
+    <label class="recherche">Activité ou destination
+      <input type="search" [(ngModel)]="searchTerm" (ngModelChange)="applyFilters()" placeholder="Poterie, Djerba…" />
+    </label>
+    <label>Date de la visite
+      <input type="date" [(ngModel)]="date" (ngModelChange)="applyFilters()" />
+    </label>
+    <label>Participants
+      <input type="number" min="1" step="1" [(ngModel)]="places" (ngModelChange)="applyFilters()"
+        [attr.aria-invalid]="groupeInvalide" placeholder="Nombre" />
+    </label>
+    <label>Prix max. par pers.
+      <input type="number" min="0" step="0.01" [attr.aria-invalid]="prixInvalide" [(ngModel)]="maxPrix" (ngModelChange)="applyFilters()" placeholder="En TND" />
+    </label>
+    @if (villes.length) {
+      <label class="ville">Ville
+        <select [(ngModel)]="ville" (ngModelChange)="applyFilters()">
+          <option value="">Toutes les villes</option>
+          @for (v of villes; track v) { <option [value]="v">{{ v }}</option> }
+        </select>
+      </label>
+    }
+  </div>
+  @if (auth.isVoyageur()) {
+    <app-assistant-voyageur-prestations [villes]="villesParMaison" />
+  }
+  @if (prixInvalide) { <p role="alert" class="avertissement">Le prix maximum doit être positif ou nul.</p> }
+  @if (groupeInvalide) { <p role="alert" class="avertissement">Indiquez un nombre entier de participants à partir de 1.</p> }
+  <nav class="categories" aria-label="Catégories d’activités">
+    <button [attr.aria-pressed]="!selectedCategorie" (click)="selectCategorie(null)">
+      <app-icone-prestation nom="apps" />Toutes
+    </button>
+    @for (cat of categories; track cat.value) {
+      <button [attr.aria-pressed]="selectedCategorie === cat.value" (click)="selectCategorie(cat.value)">
+        <app-icone-prestation [nom]="cat.icon" />{{ cat.label }}
+      </button>
+    }
+  </nav>
+  @if (loading) {
+    <app-skeleton-grid [count]="8" />
+  } @else if (needsAuth) {
+    <app-empty-state icon="lock" tone="warning" title="Découvrez nos activités"
+      message="Connectez-vous pour consulter les horaires et les places disponibles."
+      actionLabel="Se connecter" (action)="auth.login()" />
+  } @else if (errorMessage) {
+    <app-empty-state icon="cloud_off" tone="warning" title="Impossible de charger les prestations"
+      [message]="errorMessage" actionLabel="Réessayer" (action)="loadData()" />
+  } @else {
+    @if (erreurMaisons) {
+      <div class="avertissement" role="status">Les villes sont momentanément indisponibles.
+        <button class="mb-btn-outline" (click)="chargerMaisons()">Réessayer</button>
+      </div>
+    }
+    @if (horairesManquants) {
+      <div class="avertissement" role="status">Certains horaires restent à vérifier avant de réserver.
+        <button class="mb-btn-outline" (click)="loadData()">Réessayer</button>
+      </div>
+    }
+    <div class="outils">
+      <strong role="status">{{ filteredPrestations().length }} activité{{ filteredPrestations().length > 1 ? 's' : '' }}</strong>
+      @if (hasActiveFilters) { <button (click)="resetFilters()">Effacer les filtres</button> }
+        <select aria-label="Disponibilité" [(ngModel)]="disponibilite" (ngModelChange)="applyFilters()">
+          <option value="">Toutes les disponibilités</option>
+          <option value="libre">Places disponibles</option>
+          @if (!places) { <option value="complet">Sans disponibilité</option> }
+          @if (horairesManquants && !places && !date) { <option value="inconnu">Disponibilité à vérifier</option> }
+        </select>
+      <select aria-label="Trier les prestations" [(ngModel)]="sortBy" (ngModelChange)="applyFilters()">
+        <option value="date_asc">Date la plus proche</option>
+        <option value="prix_asc">Prix croissant</option>
+        <option value="prix_desc">Prix décroissant</option>
+        <option value="capacite_desc">Plus de places</option>
+      </select>
+    </div>
+    @if (!filteredPrestations().length && !groupeInvalide && !prixInvalide) {
+      <app-empty-state icon="explore_off" title="Aucune activité ne correspond"
+        [message]="hasActiveFilters ? 'Essayez une autre ville, une autre date ou un budget différent.' : 'Aucun créneau à proposer pour le moment.'"
+        [actionLabel]="hasActiveFilters ? 'Réinitialiser les filtres' : ''" (action)="resetFilters()" />
+    }
+    <div class="prestations-grid">
+      @for (p of filteredPrestations(); track p.id) {
+        <app-prestation-card [prestation]="p" [date]="date" [places]="places"
+          [hebergementNom]="villesParMaison.get(p.hebergementId) || null" />
+      }
+    </div>
+  }
+</section>

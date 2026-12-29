@@ -59,10 +59,8 @@ export const routes: Routes = [
       },
       {
         path: 'hote/prestations',
-        canActivate: [roleGuard(['HOTE'])],
-        loadComponent: () => import('./features/hote/prestations-hote.component').then(
-          m => m.PrestationsHoteComponent
-        ),
+        pathMatch: 'full',
+        redirectTo: '/proprietaire/dashboard',
       },
       {
         path: 'a-propos',
@@ -247,6 +245,14 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/backoffice/proprietaire/reservations/proprietaire-reservations.component').then(
             (m) => m.ProprietaireReservationsComponent
+          ),
+      },
+      {
+        path: 'calendrier',
+        data: { title: 'Calendrier' },
+        loadComponent: () =>
+          import('./features/backoffice/proprietaire/calendrier/proprietaire-calendrier.component').then(
+            (m) => m.ProprietaireCalendrierComponent
           ),
       },
       {

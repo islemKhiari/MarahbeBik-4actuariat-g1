@@ -16,7 +16,7 @@ import { AuthService } from '../../../core/auth/auth.service';
           Bonjour {{ auth.profile()?.fullName }}. Certaines rubriques de votre compte sont encore en préparation.
         </p>
         <div class="actions">
-          <a *ngIf="auth.isHote()" routerLink="/hote/prestations" class="mb-btn-primary">Gérer mes prestations</a>
+          <a *ngIf="auth.isHote()" routerLink="/proprietaire/prestations" class="mb-btn-primary">Gérer mes prestations</a>
           <a routerLink="/" class="mb-btn-outline">Retour à l’accueil</a>
           <button type="button" class="mb-btn-primary" (click)="auth.logout()">
             Se déconnecter

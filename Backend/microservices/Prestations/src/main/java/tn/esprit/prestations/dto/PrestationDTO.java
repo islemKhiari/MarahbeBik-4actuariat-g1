@@ -14,6 +14,7 @@ public class PrestationDTO {
     private Long id;
     private String titre;
     private String description;
+    private InfosPrestation infos;
     private BigDecimal prix;
     private LocalDateTime date;
     private Integer capaciteMax;
@@ -21,7 +22,14 @@ public class PrestationDTO {
     private String categorie;
 
     private Boolean active;
+    private Boolean ouverteParHote;
+    private String motifSuspension;
+    private String environnement;
+    private List<LocalDateTime> alertesMeteo;
     private List<LocalDateTime> autresHoraires;
     private List<CreneauDTO> creneaux;
-    private long delaiAnnulationMinutes;
+    private Integer maxInvites;
+    private Long delaiModificationMinutes;
+    private Long delaiAnnulationMinutes;
+    private Integer delaiAnnulationMois;
 }

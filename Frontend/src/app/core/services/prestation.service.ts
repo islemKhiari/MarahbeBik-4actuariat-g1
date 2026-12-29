@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, timer, exhaustMap, switchMap, take, timeout, filter, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  ChoixSejour, DemandePrestation, OffreHote, FormulaireOffre,
+  ChoixSejour, SejourCatalogue, DemandePrestation, OffreHote, FormulaireOffre,
   PrestationDTO,
   PrestationDetailResponse,
   ReservationPrestationDTO,
@@ -17,6 +17,35 @@ import {
 export class PrestationService {
   private http = inject(HttpClient);
   private readonly baseUrl = environment.apiUrl;
+
+  private assistance(route:string, donnees:object) {
+    const base = this.baseUrl+'/prestations/assistance';
+    return this.http.post<{id:string}>(base+'/'+route,donnees).pipe(
+      switchMap(({id}) => timer(550,1000).pipe(
+        exhaustMap(() => this.http.get<{etat:string;valeur:string}>(base+'/resultats/'+id)),
+        filter(r => r.etat === 'termine'),
+        take(1),
+        map(r => r.valeur)
+      )),
+      timeout(40000)
+    );
+  }
+
+  comprendre(question:string) {
+    return this.assistance('recherche',{question});
+  }
+
+  prevenir(id:number,date:string) {
+    return this.http.post<PrestationDTO>(`${this.baseUrl}/prestations/${id}/alerte-meteo`,{date});
+  }
+
+  suggerer(demande: { titre:string; description:string; categorie:string; mode:string; langue:string }) {
+    return this.assistance('texte',demande);
+  }
+
+  publierPhoto(jpeg:string) {
+    return this.assistance('photo',{jpeg});
+  }
 
   // ==================== PRESTATIONS ====================
 
@@ -85,19 +114,29 @@ export class PrestationService {
     );
   }
 
-  annulerReservation(id: number): Observable<ReservationPrestationDTO> {
+  optionsModification(id: number) {
+    return this.http.get<ChoixSejour>(`${this.baseUrl}/reservations-prestations/${id}/options-modification`);
+  }
+
+  annulerReservation(id: number, revision?: number): Observable<ReservationPrestationDTO> {
     return this.http.patch<ReservationPrestationDTO>(
       `${this.baseUrl}/reservations-prestations/${id}/annuler`,
-      {}
+      {},
+      { params: revision == null ? {} : { revision } }
     );
+  }
+
+  sejoursCatalogue() {
+    return this.http.get<SejourCatalogue[]>(`${this.baseUrl}/reservations-prestations/mes-sejours`);
   }
 
   sejours(prestationId: number) {
     return this.http.get<ChoixSejour[]>(`${this.baseUrl}/reservations-prestations/sejours-disponibles/${prestationId}`);
   }
 
-  disponibles(sejourId: number) {
-    return this.http.get<PrestationDTO[]>(`${this.baseUrl}/reservations-prestations/disponibles/${sejourId}`);
+  disponibles(sejourId: number, places?:number) {
+    return this.http.get<PrestationDTO[]>(`${this.baseUrl}/reservations-prestations/disponibles/${sejourId}`,
+      {params:places ? {places} : {}});
   }
 
   devis(payload: DemandePrestation) {
@@ -123,6 +162,18 @@ export class PrestationService {
 
   supprimer(id: number) {
     return this.http.delete<void>(`${this.baseUrl}/prestations/${id}`);
+  }
+
+  billet(id:number) {
+    return this.http.post<{code:string; png:string; texte:string; document:string}>(`${this.baseUrl}/reservations-prestations/${id}/billet`, {});
+  }
+
+  supervision() {
+    return this.http.get<PrestationDTO[]>(`${this.baseUrl}/prestations/supervision`);
+  }
+
+  moderer(id: number, suspendre: boolean, motif: string) {
+    return this.http.patch<PrestationDTO>(`${this.baseUrl}/prestations/${id}/moderation`, { suspendre, motif });
   }
 
   listerToutesReservationsPrestations(): Observable<ReservationPrestationDTO[]> {

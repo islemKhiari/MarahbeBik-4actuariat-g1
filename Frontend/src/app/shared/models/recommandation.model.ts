@@ -22,3 +22,8 @@ export interface RecommandationResponse extends RecommandationRequest {
   idRecommendation: number;
   dateGeneration: string;
 }
+
+export interface ExplicationResponse {
+  idRecommendation: number;
+  explication: string;
+}
