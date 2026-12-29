@@ -17,8 +17,9 @@
       <small>Ce billet récapitule votre réservation. Après une modification, téléchargez le nouveau billet.</small>
     </section>
     <footer>
-      <a class="mb-btn-primary" [download]="'MarahbeBik-billet-'+billetOuvert+'.png'"
-         [href]="'data:image/png;base64,'+b.document">Télécharger le billet</a>
+      <button type="button" class="mb-btn-primary" (click)="telechargerBillet('billet')">Télécharger le billet</button>
+      <button type="button" class="mb-btn-outline" (click)="telechargerBillet('qr')">Télécharger le QR seul</button>
+      @if (erreurBillet) { <small role="alert">{{ erreurBillet }}</small> }
       <small>Gardez votre billet sur votre téléphone pour le consulter hors connexion.</small>
     </footer>
   } @else { <section role="status">Préparation du billet…</section> }
