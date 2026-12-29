@@ -36,7 +36,7 @@ import { duree, messagePrestation, montant, normaliser } from '../../../shared/u
     .billet .prix {font-weight:700;color:#057565;background:#e9f8f5;border-radius:12px;padding:8px 14px}
     .billet .scan {border-block:1px dashed #b6cdd8;width:100%;display:grid;justify-items:center;padding:0 0 12px}
     .billet footer {padding:0 20px 20px;display:grid;gap:8px;text-align:center}
-    .billet footer a {justify-content:center;text-decoration:none}
+    .billet footer button {justify-content:center}
     .billet small {color:#426076;font-size:13px;line-height:1.5}
     .budget {display:grid;gap:10px;padding:14px;border-radius:14px;background:#f1f7fa}
     .budget progress {width:100%;accent-color:#137b83;height:12px}
@@ -138,7 +138,29 @@ export class MesPrestationsComponent implements OnInit {
   }
 
   billet?: {png:string;document:string; lignes:string[]};
+  erreurBillet = '';
+  telechargerBillet(format: 'billet' | 'qr') {
+    if (!this.billet || this.billetOuvert == null) return;
+    this.erreurBillet = '';
+    const lien = document.createElement('a');
+    try {
+      const source = format === 'qr' ? this.billet.png : this.billet.document;
+      if (!source?.startsWith('iVBORw0KGgo')) throw new Error('PNG invalide');
+      const pixels = Uint8Array.from(atob(source), c => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([pixels], {type: 'image/png'}));
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      lien.href = url;
+      lien.download = `MarahbeBik-${format}-${this.billetOuvert}.png`;
+      document.body.appendChild(lien);
+      lien.click();
+    } catch {
+      this.erreurBillet = 'Impossible de préparer le fichier. Fermez le billet puis rouvrez-le.';
+    } finally {
+      lien.remove();
+    }
+  }
   fermerBillet() {
+    this.erreurBillet = '';
     this.chargementAction?.unsubscribe();
     this.billet=undefined;
     this.billetOuvert=undefined;
