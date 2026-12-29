@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: ms4-avis
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ms4-avis:8085"]
