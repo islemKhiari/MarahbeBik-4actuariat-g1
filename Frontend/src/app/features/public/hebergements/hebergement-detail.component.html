@@ -70,6 +70,9 @@
           <p class="desc">{{ maison.description || 'Aucune description renseignée.' }}</p>
         </section>
 
+        <app-meteo-maison [maisonId]="maison.id"></app-meteo-maison>
+        <app-carte-maison [maisonId]="maison.id"></app-carte-maison>
+
         <!-- Sélection des chambres MS1 -->
         <section class="block" id="chambres">
           <h2>Choisissez votre chambre ({{ maison.chambres.length || 0 }})</h2>
@@ -202,6 +205,8 @@
             </div>
             <span class="room-pill">{{ selectedChambre.nom }}</span>
           </div>
+
+          <app-prix-devise [chambreId]="selectedChambre.id"></app-prix-devise>
 
           <div class="form-row-2">
             <mat-form-field appearance="outline" class="full-w">
