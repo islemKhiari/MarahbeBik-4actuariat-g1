@@ -41,9 +41,33 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json");
+                            response.getWriter().write("""
+            {
+              "status": 401,
+              "error": "UNAUTHORIZED",
+              "message": "Authentification requise ou jeton JWT invalide"
+            }
+            """);
+                        })
+                        .accessDeniedHandler((request, response, exception) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json");
+                            response.getWriter().write("""
+            {
+              "status": 403,
+              "error": "FORBIDDEN",
+              "message": "Vous n'avez pas les autorisations nécessaires"
+            }
+            """);
+                        })
                 );
+
 
         return http.build();
     }
