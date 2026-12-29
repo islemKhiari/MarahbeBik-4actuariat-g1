@@ -11,6 +11,13 @@ import java.time.LocalDateTime;
 public class ReservationPrestationDTO {
 
     private Long id;
+    private Long revision;
+    private Integer dureeMinutes;
+    private String rendezVous;
+    private String photo;
+    private java.time.Instant debutUtc;
+    private java.time.Instant finUtc;
+    private boolean enCours;
 
     private String voyageurId;
 
@@ -35,5 +42,10 @@ public class ReservationPrestationDTO {
     private boolean annulable;
     private boolean terminee;
     private Integer maximumPlaces;
+    private LocalDateTime arriveeLe;
     private LocalDateTime limiteAnnulation;
+    private LocalDateTime limiteModification;
+    private String motifModification;
+    private java.util.List<String> invites;
+    private java.util.List<tn.esprit.prestations.entity.ReservationPrestation.Changement> historique;
 }

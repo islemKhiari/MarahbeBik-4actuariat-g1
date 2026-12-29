@@ -35,9 +35,15 @@ interface EnrichedReco {
           <h1>Sélection pour vous</h1>
           <p>Hébergements recommandés selon vos préférences et classés par score global.</p>
         </div>
-        <a routerLink="/voyageur/preferences" class="mb-btn-outline">
-          Gérer mes préférences
-        </a>
+        <div class="head-actions">
+          <button type="button" class="mb-btn-outline" (click)="generer()" [disabled]="generating">
+            <span class="material-symbols-outlined" style="font-size:18px;vertical-align:-3px;">auto_awesome</span>
+            {{ generating ? 'Génération…' : 'Générer mes recommandations' }}
+          </button>
+          <a routerLink="/voyageur/preferences" class="mb-btn-outline">
+            Gérer mes préférences
+          </a>
+        </div>
       </header>
 
       <div class="info-banner">
@@ -87,8 +93,21 @@ interface EnrichedReco {
 
           <small class="gen-date">
             Générée le {{ item.reco.dateGeneration | date: 'dd MMM yyyy · HH:mm' }}
-
           </small>
+
+          <button
+            type="button"
+            class="why-btn"
+            (click)="expliquer(item.reco.idRecommendation)"
+            [disabled]="expliquantId === item.reco.idRecommendation"
+          >
+            <span class="material-symbols-outlined" style="font-size:16px;vertical-align:-3px;">psychology</span>
+            {{ expliquantId === item.reco.idRecommendation ? 'Analyse…' : 'Pourquoi cette recommandation ?' }}
+          </button>
+
+          <p class="explication" *ngIf="explications[item.reco.idRecommendation]">
+            {{ explications[item.reco.idRecommendation] }}
+          </p>
         </div>
       </div>
     </div>
@@ -142,6 +161,38 @@ interface EnrichedReco {
           color: var(--mb-text-muted);
         }
       }
+      .head-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .why-btn {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--mb-primary);
+        background: transparent;
+        color: var(--mb-primary-dark);
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+        &:hover:not(:disabled) { background: var(--mb-primary-light); }
+        &:disabled { opacity: 0.6; cursor: wait; }
+      }
+      .explication {
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--mb-text-muted);
+        background: var(--mb-surface-alt, #f8f9fa);
+        border-left: 3px solid var(--mb-accent);
+        padding: 10px 12px;
+        border-radius: 0 8px 8px 0;
+        margin: 0;
+      }
       .fallback {
         padding: 20px;
         display: flex;
@@ -168,9 +219,45 @@ export class MesRecommandationsComponent implements OnInit {
   items: EnrichedReco[] = [];
   loading = true;
   errorMessage = '';
+  generating = false;
+  expliquantId: number | null = null;
+  explications: Record<number, string> = {};
 
   ngOnInit(): void {
     this.load();
+  }
+
+  generer(): void {
+    const username = this.auth.getUsername();
+    if (!username || this.generating) return;
+    this.generating = true;
+    this.errorMessage = '';
+    this.recoService.genererRecommandations(username).subscribe({
+      next: () => {
+        this.generating = false;
+        this.explications = {};
+        this.load();
+      },
+      error: (err) => {
+        this.generating = false;
+        this.errorMessage = extractErrorMessage(err);
+      },
+    });
+  }
+
+  expliquer(id: number): void {
+    if (this.expliquantId !== null) return;
+    this.expliquantId = id;
+    this.recoService.expliquerRecommandation(id).subscribe({
+      next: (res) => {
+        this.explications[id] = res.explication;
+        this.expliquantId = null;
+      },
+      error: (err) => {
+        this.expliquantId = null;
+        this.errorMessage = extractErrorMessage(err);
+      },
+    });
   }
 
   load(): void {
@@ -179,7 +266,7 @@ export class MesRecommandationsComponent implements OnInit {
     this.errorMessage = '';
 
     forkJoin({
-      recos: this.recoService.listerRecommandations(),
+      recos: this.recoService.listerRecommandationsVoyageur(username),
       maisons: this.hebergementService.listerMaisons().pipe(catchError(() => of([]))),
     }).subscribe({
       next: ({ recos, maisons }) => {
@@ -189,7 +276,6 @@ export class MesRecommandationsComponent implements OnInit {
         }, {});
 
         this.items = recos
-          .filter((r) => r.voyageurId?.toLowerCase() === username.toLowerCase())
           .sort((a, b) => Number(b.scoreGlobal) - Number(a.scoreGlobal))
           .map((reco) => ({
             reco,

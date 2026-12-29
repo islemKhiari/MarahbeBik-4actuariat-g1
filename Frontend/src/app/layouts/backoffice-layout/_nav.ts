@@ -80,6 +80,11 @@ export const PROPRIETAIRE_NAV_ITEMS: INavData[] = [
     iconComponent: { name: 'cil-calendar' },
   },
   {
+    name: 'Calendrier',
+    url: '/proprietaire/calendrier',
+    iconComponent: { name: 'cil-calendar-check' },
+  },
+  {
     name: 'Avis sur mes biens',
     url: '/proprietaire/avis',
     iconComponent: { name: 'cil-comment-bubble' },

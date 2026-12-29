@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  ExplicationResponse,
   PreferenceRequest,
   PreferenceResponse,
   RecommandationResponse,
@@ -57,5 +58,27 @@ export class RecommandationService {
 
   supprimerRecommandation(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/recommandations/${id}`);
+  }
+
+  genererRecommandations(voyageurId: string): Observable<RecommandationResponse[]> {
+    const params = new HttpParams().set('voyageurId', voyageurId);
+    return this.http.post<RecommandationResponse[]>(
+      `${this.baseUrl}/recommandations/generer`,
+      null,
+      { params }
+    );
+  }
+
+  listerRecommandationsVoyageur(voyageurId: string): Observable<RecommandationResponse[]> {
+    return this.http.get<RecommandationResponse[]>(
+      `${this.baseUrl}/recommandations/voyageur/${voyageurId}`
+    );
+  }
+
+  expliquerRecommandation(id: number): Observable<ExplicationResponse> {
+    return this.http.post<ExplicationResponse>(
+      `${this.baseUrl}/recommandations/${id}/expliquer`,
+      {}
+    );
   }
 }

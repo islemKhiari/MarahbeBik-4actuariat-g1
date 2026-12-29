@@ -1,6 +1,23 @@
 .retour { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 14px; }
 .intro { display: grid; grid-template-columns: minmax(230px, 38%) 1fr; gap: 30px; align-items: center; }
-.intro img { width: 100%; height: clamp(205px, 20vw, 295px); object-fit: cover; border-radius: 20px; }
+.galerie { position:relative; overflow:hidden; border-radius:22px; min-width:0; height:clamp(240px,25vw,360px); }
+.navigation { display:flex; align-items:center; gap:8px; position:absolute; bottom:14px; right:14px; }
+.navigation small { font-weight:600; color:white; padding:5px 10px; background:#102f44c7; border-radius:24px; }
+.navigation button,.quantite button { display:grid; place-items:center; background:white; color:var(--mb-primary-dark); border:1px solid var(--mb-border); border-radius:50%; width:40px; height:40px; cursor:pointer; font-size:22px; }
+.quantite { display:grid; grid-template-columns:40px 68px 40px; align-items:center; gap:6px; }
+.quantite button:last-child { grid-row:1;grid-column:3 }
+.quantite input { width:68px; padding:10px 5px; text-align:center; font-size:16px; }
+.badge { display:inline-flex; gap:6px; align-items:center; background:var(--mb-primary-light); padding:6px 12px; color:var(--mb-primary-dark); border-radius:20px; font-weight:600; font-size:14px; }
+.badge span { font-size:18px; }
+dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 16px; margin:16px 0 0; padding-top:16px; border-top:1px solid var(--mb-border); font-size:14px; line-height:1.5; }
+dt { font-weight:700; color:var(--mb-primary-dark); }
+dd { margin:0; white-space:pre-line; }
+.conditions { font-size:13px; }
+.suite { justify-content:center; }
+.heure { max-width:100%; white-space:normal; }
+.heure[aria-pressed=true] { color:white; background:var(--mb-primary); }
+.parcours aside { box-shadow:0 8px 25px #103b5610; border-top:4px solid var(--mb-primary); }
+.alerte a { display:inline-block; margin:6px; }
 .intro h1 { margin: 8px 0; }
 .intro p { margin: 12px 0; }
 .intro strong, .total strong { color: var(--mb-primary-dark); font-size: 22px; }
@@ -9,7 +26,7 @@ li { display: flex; align-items: center; flex: 1; gap: 8px; font-size: 14px; col
 li b { background: var(--mb-sand); border-radius: 50%; display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; }
 li.ok { font-weight: 600; color: var(--mb-primary-dark); }
 li.ok b { background: var(--mb-primary); color: white; }
-.parcours { display: grid; grid-template-columns: 1.35fr 1fr; align-items: start; gap: 30px; }
+.parcours { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); align-items: start; gap: 30px; }
 .sejour { display: flex; align-items: center; gap: 16px; padding: 15px; border: 1.5px solid var(--mb-border); border-radius: 16px; cursor: pointer; }
 .sejour img { width: 104px; height: 102px; object-fit: cover; border-radius: 12px; }
 .sejour > div { display: grid; flex: 1; gap: 6px; }
@@ -21,12 +38,12 @@ li.ok b { background: var(--mb-primary); color: white; }
 .indispo small { color: var(--mb-warning); }
 .succes, .bilan { max-width: 680px; width: 100%; margin: 0 auto; scroll-margin-top: 96px; }
 .succes { text-align: center; }
-.succes span { font-size: 44px; color: var(--mb-success); }
+.succes > app-icone-prestation { align-self:center; font-size: 44px; color: var(--mb-success); }
 .total { display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--mb-border); }
 @media(max-width: 820px) { .parcours { grid-template-columns: 1fr; gap: 18px; } }
 @media(max-width: 640px) {
   .intro { grid-template-columns: 1fr; gap: 16px; }
-  .intro img { height: 170px; }
+  .galerie { height: 210px; }
   ol { gap: 5px; }
   li { text-align: center; flex-direction: column; font-size: 12px; }
   .sejour { gap: 10px; padding: 12px; }

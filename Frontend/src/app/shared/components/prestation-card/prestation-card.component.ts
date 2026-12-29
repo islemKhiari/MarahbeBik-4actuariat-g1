@@ -2,22 +2,27 @@ import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PrestationDTO, getCategorieMeta } from '../../models/prestation.model';
-import { horairesConnus, prochain, montant } from '../../utilities/prestations';
+import { IconePrestationComponent } from './icone-prestation.component';
+import { PhotoPrestationComponent } from './photo-prestation.component';
+import { duree, horairesConnus, prochain, montant } from '../../utilities/prestations';
 
 @Component({
   selector: 'app-prestation-card',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, PhotoPrestationComponent, IconePrestationComponent],
   template: `
-    <a class="prestation-card mb-fade-up" [queryParams]="sejour ? { sejour } : {}" [routerLink]="['/prestations', prestation.id]">
+    <a class="prestation-card mb-fade-up" [queryParams]="parametres" [routerLink]="['/prestations', prestation.id]">
       <div class="prestation-card__media">
-        <img [src]="meta.image" [alt]="prestation.titre" loading="lazy" />
+        <app-photo-prestation [url]="prestation.infos?.photos?.[0]" [titre]="prestation.titre" [categorie]="prestation.categorie" />
+        @if (prestation.infos?.dureeMinutes; as minutes) {
+          <span class="duree">{{ temps(minutes) }}</span>
+        }
         <span
           class="cat-badge"
           [style.background-color]="meta.bgColor"
           [style.color]="meta.color"
         >
-          <span class="material-symbols-outlined">{{ meta.icon }}</span>
+          <app-icone-prestation [nom]="meta.icon" />
           {{ meta.label }}
         </span>
       </div>
@@ -27,16 +32,19 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
           <h3>{{ prestation.titre }}</h3>
         </div>
 
-        <p class="desc">{{ prestation.description }}</p>
+        @if (hebergementNom) {
+          <p class="lieu"><app-icone-prestation nom="location_on" />{{ hebergementNom }}</p>
+        }
+        @if (prestation.description) { <p class="desc">{{ prestation.description }}</p> }
 
         @if (prochain(prestation); as c) {
         <div class="meta-row">
           <span class="meta-item">
-            <span class="material-symbols-outlined">event</span>
+            <app-icone-prestation nom="event" />
             {{ c.date | date: 'dd MMM yyyy · HH:mm' }}
           </span>
           <span class="meta-item">
-            <span class="material-symbols-outlined">groups</span>
+            <app-icone-prestation nom="groups" />
             {{ c.placesRestantes }} place{{ c.placesRestantes > 1 ? 's' : '' }} restante{{ c.placesRestantes > 1 ? 's' : '' }}
           </span>
         </div>
@@ -52,17 +60,18 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
             <strong>{{ formatPrice(prestation.prix) }}</strong>
             <span>/ personne</span>
           </div>
-          <span class="hebergement-chip" *ngIf="hebergementNom">
-            <span class="material-symbols-outlined">home</span>
-            {{ hebergementNom }}
-          </span>
+          <span class="fleche" aria-hidden="true">Voir <app-icone-prestation nom="arrow_forward" /></span>
         </div>
       </div>
     </a>
   `,
   styles: [
     `
+      :host { display:block; min-width:0; }
       .prestation-card {
+        height:100%; border:1px solid var(--mb-border); border-radius:20px;
+        overflow:hidden; background:white; box-shadow:0 3px 15px #0a3a5a0b;
+        &:focus-visible {outline:3px solid var(--mb-primary); outline-offset:3px;}
         color: inherit;
         text-decoration: none;
         cursor: pointer;
@@ -74,7 +83,7 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         &:hover {
           transform: translateY(-3px);
 
-          .prestation-card__media img {
+          .prestation-card__media app-photo-prestation {
             transform: scale(1.04);
           }
         }
@@ -82,18 +91,12 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
 
       .prestation-card__media {
         position: relative;
-        aspect-ratio: 4 / 3.2;
-        border-radius: 14px;
+        aspect-ratio: 5 / 3;
         overflow: hidden;
         background: #eef1f4;
 
-        img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          display: block;
-          transition: transform 0.35s ease;
-        }
+        app-photo-prestation { transition:transform .35s ease; }
+        .duree { position:absolute; bottom:10px; right:12px; background:#fff; color:var(--mb-primary-dark); border-radius:8px; padding:4px 9px; font-weight:700; font-size:12px; }
       }
 
       .cat-badge {
@@ -109,19 +112,20 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         border-radius: 999px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 
-        .material-symbols-outlined {
+        app-icone-prestation {
           font-size: 15px;
         }
       }
 
       .prestation-card__body {
+        padding:5px 16px 16px; flex:1; overflow-wrap:anywhere;
         display: flex;
         flex-direction: column;
         gap: 5px;
       }
 
       .top-row h3 {
-        font-size: 15.5px;
+        font-size: 18px;
         font-weight: 700;
         color: var(--mb-text);
         white-space: nowrap;
@@ -137,13 +141,13 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-        min-height: 39px;
+        margin:4px 0;
       }
 
       .meta-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 12px;
+        gap: 8px; padding-bottom:10px;
         font-size: 12.5px;
         color: var(--mb-text-muted);
         margin-top: 2px;
@@ -154,7 +158,7 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         align-items: center;
         gap: 4px;
 
-        .material-symbols-outlined {
+        app-icone-prestation {
           font-size: 15px;
           color: var(--mb-primary);
         }
@@ -166,7 +170,7 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-top: 4px;
+        margin-top:auto; padding-top:12px; border-top:1px solid var(--mb-border);
       }
 
       .price {
@@ -181,30 +185,21 @@ import { horairesConnus, prochain, montant } from '../../utilities/prestations';
         }
       }
 
-      .hebergement-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 11.5px;
-        color: var(--mb-primary-dark);
-        background: var(--mb-primary-light);
-        padding: 3px 8px;
-        border-radius: 999px;
-        max-width: 150px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-
-        .material-symbols-outlined {
-          font-size: 13px;
-        }
-      }
+      .lieu,.fleche { display:flex; align-items:center; gap:4px; font-size:13px; color:var(--mb-primary-dark); margin:0; }
+      .fleche { font-weight:700; color:var(--mb-primary); }
+      .lieu app-icone-prestation,.fleche app-icone-prestation { font-size:17px; }
     `,
   ],
 })
 export class PrestationCardComponent {
   @Input({ required: true }) prestation!: PrestationDTO;
   @Input() sejour = 0;
+  @Input() date = '';
+  @Input() places: number | null = null;
+  get parametres() {
+    return {sejour:this.sejour || null, date:this.date || null, places:this.places || null};
+  }
+  readonly temps = duree;
   readonly prochain = prochain;
   readonly horairesConnus = horairesConnus;
   @Input() hebergementNom: string | null = null;

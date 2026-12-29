@@ -11,3 +11,7 @@ class RecommandationRequest(BaseModel):
 class RecommandationResponse(RecommandationRequest):
     idRecommendation: int
     dateGeneration: datetime
+
+class ExplicationResponse(BaseModel):
+    idRecommendation: int
+    explication: str

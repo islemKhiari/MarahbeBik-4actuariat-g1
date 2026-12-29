@@ -6,6 +6,7 @@ import {
   BlocResponse,
   ChangementStatutRequest,
   DisponibiliteResponse,
+  JourCalendrierResponse,
   PolitiqueAnnulationResponse,
   ReservationRequest,
   ReservationResponse,
@@ -73,6 +74,20 @@ export class ReservationService {
       .set('dateArrivee', dateArrivee)
       .set('dateDepart', dateDepart);
     return this.http.get<DisponibiliteResponse>(`${this.baseUrl}/blocs/disponibilite`, {
+      params,
+    });
+  }
+
+  calendrierChambre(
+    chambreId: number,
+    debut: string,
+    fin: string
+  ): Observable<JourCalendrierResponse[]> {
+    const params = new HttpParams()
+      .set('chambreId', chambreId.toString())
+      .set('debut', debut)
+      .set('fin', fin);
+    return this.http.get<JourCalendrierResponse[]>(`${this.baseUrl}/blocs/calendrier`, {
       params,
     });
   }

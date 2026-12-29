@@ -15,6 +15,8 @@ class RecommandationService:
         return [RecommandationMapper.to_response(r) for r in self.repository.find_all()]
     def find_by_id(self, identifiant):
         return RecommandationMapper.to_response(self._get(identifiant))
+    def find_by_voyageur(self, voyageur_id):
+        return [RecommandationMapper.to_response(r) for r in self.repository.find_by_voyageur_id(voyageur_id)]
     def create(self, dto):
         preference = self._preference(dto)
         entity = RecommandationMapper.to_entity(dto)

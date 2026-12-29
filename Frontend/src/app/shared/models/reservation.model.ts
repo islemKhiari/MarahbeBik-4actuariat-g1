@@ -75,6 +75,15 @@ export interface PolitiqueAnnulationRequest {
   active: boolean;
 }
 
+export type StatutJourCalendrier = 'LIBRE' | 'RESERVE' | 'BLOQUE';
+
+export interface JourCalendrierResponse {
+  date: string;
+  statut: StatutJourCalendrier;
+  identifiantReservation: number | null;
+  motif: string | null;
+}
+
 export interface BlocRequest {
   identifiantChambre: number;
   dateDebut: string;

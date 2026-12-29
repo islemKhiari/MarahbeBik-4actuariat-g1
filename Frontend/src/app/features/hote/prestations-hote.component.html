@@ -6,11 +6,14 @@
     }
   </div>
   @if (maisons.length && !formulaire) {
+    <div class="barre-offres">
     <label>Maison d’hôtes
       <select [(ngModel)]="maison" [disabled]="chargement || envoi" (ngModelChange)="charger()">
         @for (m of maisons; track m.id) { <option [ngValue]="m.id">{{ m.nom }} · {{ m.ville }}</option> }
       </select>
     </label>
+    <button type="button" class="mb-btn-outline" [disabled]="envoi || chargement" (click)="charger()">Actualiser</button>
+    </div>
   }
   @if (chargement) {
     <div class="mb-skeleton" role="status">Chargement de votre espace…</div>
@@ -20,58 +23,224 @@
   } @else if (!maisons.length) {
     <app-empty-state icon="villa" title="Aucune maison associée" message="Vous pourrez créer vos activités dès qu’une maison sera rattachée à votre compte." />
   } @else if (formulaire; as f) {
-    <form class="panel" #form="ngForm" (ngSubmit)="form.valid && enregistrer(f)">
-      <h2>{{ edition ? 'Modifier votre prestation' : 'Nouvelle prestation' }}</h2>
+    @let err = erreurs;
+    @let nombre = nombreErreurs(err);
+    <form class="panel" #form="ngForm" (input)="erreurAction=''" (ngSubmit)="form.valid && enregistrer(f)">
+      <div class="etapes">
+        <h2>{{ edition ? 'Modifier votre prestation' : 'Nouvelle prestation' }}</h2>
+        <span [class.pret]="!nombre && form.valid">{{ nombre ? nombre+(nombre>1?' champs à compléter':' champ à compléter') : '✓ Formulaire complet' }}</span>
+      </div>
+      <p>Pour une activité gratuite, indiquez 0 dans le tarif.</p>
       <label>Nom de la prestation
-        <input id="titre-offre" name="titre" [(ngModel)]="f.titre" maxlength="255" required />
+        <input id="titre-offre" name="titre" [mbControle]="err['titre']" [afficherControle]="!!edition || form.submitted || !!form.dirty" succes="Titre valide" [(ngModel)]="f.titre" maxlength="255" required />
       </label>
-      <label>Description
-        <textarea name="description" [(ngModel)]="f.description" maxlength="1000" rows="3"></textarea>
+      <label>Description facultative · {{ (f.description || '').length }}/1 000
+        <textarea name="description" dir="auto" [mbControle]="err['description']" [afficherControle]="!!edition || form.submitted" succes="Description valide" [(ngModel)]="f.description" maxlength="1000" rows="3"></textarea>
       </label>
+      <details class="aide-redaction">
+        <summary>Rédiger, améliorer ou traduire la description</summary>
+        <div class="conditions">
+        <div class="champs">
+          <label>Action
+            <select name="modeIA" [(ngModel)]="mode">
+              <option value="creer">Rédiger une description</option>
+              <option value="ameliorer">Améliorer le texte</option>
+              <option value="traduire">Traduire</option>
+            </select>
+          </label>
+          <label>Langue
+            <select name="langueIA" [(ngModel)]="langue">
+              <option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="mb-btn-outline" (click)="proposer(f)"
+            [disabled]="generation || envoi || (f.titre || '').trim().length < 3 || (mode !== 'creer' && !(f.description || '').trim())">
+            {{ generation ? 'Rédaction en cours…' : 'Proposer un texte' }}
+          </button>
+          @if ((f.titre || '').trim().length < 3) { <small>Saisissez un titre de trois caractères minimum.</small> }
+          @else if (mode !== 'creer' && !(f.description || '').trim()) { <small>Ajoutez une description à retravailler.</small> }
+        </div>
+        @if (messageIA) { <p role="alert" class="attention">{{ messageIA }}</p> }
+        @if (proposition) {
+          <p dir="auto" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ proposition }}</p>
+          @if (!actuelle(f)) { <small>Le formulaire a changé. Relancez la proposition.</small> }
+          <div class="actions">
+            <button type="button" class="mb-btn-primary" [disabled]="!actuelle(f) || envoi" (click)="f.description = proposition; proposition = ''">Utiliser cette description</button>
+            <button type="button" class="mb-btn-outline" (click)="proposition = ''">Ignorer</button>
+          </div>
+        }
+        </div>
+      </details>
       <div class="champs">
         <label>Maison d’hôtes
-          <select name="maison" [(ngModel)]="f.hebergementId" required [disabled]="maisonFixe">
+          <select name="maison" [mbControle]="err['maison']" [afficherControle]="!!edition || form.submitted" succes="Maison sélectionnée" [(ngModel)]="f.hebergementId" required [disabled]="maisonFixe">
             @for (m of maisons; track m.id) { <option [ngValue]="m.id">{{ m.nom }} · {{ m.ville }}</option> }
           </select>
         </label>
         <label>Catégorie
-          <select name="categorie" [(ngModel)]="f.categorie" required>
+          <select name="categorie" [mbControle]="err['categorie']" [afficherControle]="!!edition || form.submitted" succes="Catégorie sélectionnée" [(ngModel)]="f.categorie" required>
             @for (cat of categories; track cat.value) { <option [value]="cat.value">{{ cat.label }}</option> }
           </select>
         </label>
         <label>Tarif par personne (TND)
-          <input type="number" min="0" step="0.01" name="prix" [(ngModel)]="f.prix" required />
+          <input type="number" min="0" step="0.01" name="prix" [mbControle]="err['prix']" [afficherControle]="!!edition || form.submitted" succes="Tarif valide" [(ngModel)]="f.prix" required />
         </label>
         <label>Places par créneau
-          <input type="number" min="1" step="1" name="capacite" [(ngModel)]="f.capaciteMax" required />
+          <input type="number" min="1" step="1" name="capacite" [mbControle]="err['capacite']" [afficherControle]="!!edition || form.submitted" succes="Capacité valide" [(ngModel)]="f.capaciteMax" required />
         </label>
       </div>
-      <h3>Dates et horaires</h3>
+      <h3>Conditions de réservation</h3>
+      <div class="champs">
+        <label>Invités extérieurs par réservation
+          <input type="number" min="0" [max]="f.capaciteMax-1" step="1" name="invites" [mbControle]="err['invites']" [afficherControle]="!!edition || form.submitted" succes="Plafond valide" [(ngModel)]="f.maxInvites" required />
+        </label>
+        <div class="preavis">
+          <label>Modification
+            <input type="number" name="modification" min="0" step="1" [(ngModel)]="modification.valeur" required
+              [mbControle]="err['modification']" succes="Délai valide" [afficherControle]="!!edition || form.submitted" />
+          </label>
+          <label>Unité
+            <select name="uniteModification" aria-label="Unité du préavis de modification" [(ngModel)]="modification.unite">
+              <option value="minutes">Minutes</option><option value="heures">Heures</option>
+              <option value="jours">Jours</option><option value="semaines">Semaines</option>
+            </select>
+          </label>
+        </div>
+        <div class="preavis">
+          <label>Annulation
+            <input type="number" name="annulation" min="1" step="1" [(ngModel)]="annulation.valeur" required
+              [mbControle]="err['annulation']" succes="Préavis valide" [afficherControle]="true" />
+          </label>
+          <label>Unité
+            <select name="uniteAnnulation" aria-label="Unité du préavis d’annulation" [(ngModel)]="annulation.unite">
+              <option value="jours">Jours</option><option value="semaines">Semaines</option>
+              <option value="mois">Mois</option><option value="heures">Heures</option>
+              @if (annulation.unite==='minutes') { <option value="minutes">Minutes</option> }
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="conditions">
+        <strong>Annulation · 24 h de préavis minimum</strong>
+        <p>Un délai de modification de 0 autorise les changements jusqu’au début de l’activité.</p>
+        @if (edition) { <p>Les préavis déjà confirmés sont conservés, avec un minimum de 24 h pour l’annulation.</p> }
+      </div>
+      @if (f.motifSuspension) { <p class="alerte">Suspension administrative · {{ f.motifSuspension }}</p> }
+      @if (f.infos; as infos) {
+        <h3>Préparer la visite</h3>
+        <p>La durée aide les voyageurs à éviter les chevauchements.</p>
+        <div class="champs">
+          <label>Durée en minutes
+            <input type="number" min="1" max="1440" step="1" name="duree" [mbControle]="err['duree']" [afficherControle]="!!edition || form.submitted" succes="Durée valide" [(ngModel)]="infos.dureeMinutes" placeholder="90" />
+          </label>
+          <label>Lieu de rendez-vous
+            <input name="lieu" [mbControle]="err['lieu']" [afficherControle]="!!edition || form.submitted" succes="Lieu renseigné" maxlength="255" [(ngModel)]="infos.rendezVous" placeholder="À l’accueil de la maison" />
+          </label>
+        </div>
+        <div class="champs">
+          <label>Ce qui est inclus
+            <textarea name="inclus" [mbControle]="err['inclus']" [afficherControle]="!!edition || form.submitted" succes="Contenu renseigné" rows="2" maxlength="600" [(ngModel)]="infos.inclus"></textarea>
+          </label>
+          <label>À prévoir
+            <textarea name="materiel" [mbControle]="err['materiel']" [afficherControle]="!!edition || form.submitted" succes="Consignes renseignées" rows="2" maxlength="600" [(ngModel)]="infos.aPrevoir"></textarea>
+          </label>
+        </div>
+        <h3>Photos</h3>
+        <label>Ajouter une photo · {{ apercu.length }}/6
+          <input #fichierPhoto type="file" accept="image/jpeg,image/png,image/webp" [disabled]="transfert || envoi || apercu.length >= 6" (change)="importer(fichierPhoto,f)" />
+        </label>
+        <p>JPEG, PNG ou WebP · 8 Mo maximum. La première photo sert de couverture. Retirer une photo de la fiche ne supprime pas le fichier déjà mis en ligne.</p>
+        @if (!transfert && messagePhoto && erreurPhoto) {
+          <p role="alert" style="color:#99251a;background:#fff2ee;padding:12px;border-radius:10px">{{ messagePhoto }}</p>
+        } @else {
+          <small role="status">{{ transfert ? 'Import en cours…' : messagePhoto }}</small>
+        }
+        <details class="liens-photos" [open]="!!err['photos']">
+          <summary>Ajouter ou modifier des liens photo</summary>
+          <label>Un lien par ligne
+          <textarea name="photos" [readonly]="transfert" [mbControle]="err['photos']" [afficherControle]="!!edition || form.submitted" succes="Adresses valides" rows="3" [(ngModel)]="photos" (ngModelChange)="verifierPhotos()" placeholder="https://…"></textarea>
+          </label>
+        </details>
+        @if (apercu.length) {
+          <div class="apercu">
+            @for (url of apercu; track url) {
+              <div class="galerie">
+                <app-photo-prestation [url]="url" [titre]="f.titre" />
+                @if ($first) { <strong>Couverture</strong> }
+                @else { <button type="button" class="mb-btn-outline" [disabled]="transfert || envoi" (click)="photo($index,true)">En couverture</button> }
+                <button type="button" class="mb-btn-outline" [disabled]="transfert || envoi" (click)="photo($index,false)">Retirer</button>
+              </div>
+            }
+          </div>
+        }
+      }
+      <h3>Dates et météo</h3>
+      <label>Lieu de l’activité
+        <select name="environnement" [(ngModel)]="f.environnement">
+          <option [ngValue]="null">Selon la catégorie</option>
+          <option value="INTERIEUR">En intérieur</option><option value="EXTERIEUR">En extérieur</option>
+          <option value="MIXTE">Intérieur et extérieur</option>
+        </select>
+      </label>
+      <small>Sans durée précisée, la prévision couvre une heure.</small>
       <p>Heure locale de la maison. Chaque horaire dispose de sa propre capacité.</p>
       @if (maisonFixe) { <p class="note">Conservez la maison et les horaires déjà réservés pour préserver l’historique.</p> }
       <label>Premier horaire
-        <input type="datetime-local" name="date" [(ngModel)]="f.date" required />
+        <input type="datetime-local" [readonly]="verrouille(f.date)" name="date" [mbControle]="err['date']" [afficherControle]="!!edition || form.submitted || !!form.dirty" succes="Horaire valide" [(ngModel)]="f.date" required />
       </label>
+      <app-meteo-hote [ville]="ville(f.hebergementId)" [categorie]="f.categorie" [environnement]="f.environnement"
+        [duree]="f.infos?.dureeMinutes" [date]="f.date" [autres]="autres(f,0)" [bloque]="verrouille(f.date)"
+        (appliquer)="f.date=$event" />
       @for (date of f.autresHoraires; track $index; let i = $index) {
         <div class="horaire">
           <label>Horaire supplémentaire
-            <input type="datetime-local" [name]="'horaire' + i" [(ngModel)]="f.autresHoraires[i]" required />
+            <input type="datetime-local" [readonly]="verrouille(date)" [mbControle]="err['horaire'+i]" [afficherControle]="true" succes="Horaire valide" [name]="'horaire' + i" [(ngModel)]="f.autresHoraires[i]" required />
           </label>
-          <button type="button" class="mb-btn-outline" (click)="f.autresHoraires.splice(i,1)">Retirer</button>
+          <button type="button" class="mb-btn-outline" [disabled]="verrouille(date)" (click)="f.autresHoraires.splice(i,1)">Retirer</button>
         </div>
+        <app-meteo-hote [ville]="ville(f.hebergementId)" [categorie]="f.categorie" [environnement]="f.environnement"
+          [duree]="f.infos?.dureeMinutes" [date]="date" [autres]="autres(f,i+1)" [bloque]="verrouille(date)"
+          (appliquer)="f.autresHoraires[i]=$event" />
       }
       <div class="ligne">
         <button class="mb-btn-outline" type="button" (click)="f.autresHoraires.push('')">Ajouter un horaire</button>
         <label class="actions"><input type="checkbox" name="active" [(ngModel)]="f.active" /> Ouvrir les réservations</label>
       </div>
-      @if (form.invalid && form.dirty) { <p class="alerte">Renseignez les champs obligatoires, un prix positif ou nul et au moins une place.</p> }
+      @if (err['horaires']) { <p class="alerte" role="alert">{{ err['horaires'] }}</p> }
+      @if (!err['annulation'] && !err['modification'] && f.date) {
+        <div class="conditions">
+          <strong>Dates limites pour le voyageur · heure de Tunis</strong>
+          @for (d of [f.date].concat(f.autresHoraires); track $index) {
+            @if (d && !err[$index ? 'horaire'+($index-1) : 'date']) {
+              @let limite = dateLimite(d,annulation);
+              <div>
+                <b>Séance du {{ d | date:'dd/MM/yyyy à HH:mm' }}</b>
+                <p [class.attention]="expiree(limite)">Annulation jusqu’au {{ limite | date:'dd/MM/yyyy à HH:mm' }}
+                  {{ expiree(limite) ? '· Les nouvelles réservations ne seront plus annulables.' : '' }}</p>
+                <p>Modification avant le {{ dateLimite(d,modification) | date:'dd/MM/yyyy à HH:mm' }}</p>
+              </div>
+            }
+          }
+        </div>
+      }
+      @if (!nombre && form.valid) { <small class="complet">✓ Prêt à enregistrer</small> }
+      @else if (form.dirty || form.submitted) { <small role="status">Complétez les champs signalés avant d’enregistrer.</small> }
       @if (erreurAction) { <p role="alert" class="alerte">{{ erreurAction }}</p> }
       <div class="actions">
-        <button type="submit" class="mb-btn-primary" [disabled]="form.invalid || envoi">{{ envoi ? 'Enregistrement…' : 'Enregistrer' }}</button>
-        <button type="button" class="mb-btn-outline" [disabled]="envoi" (click)="formulaire = undefined">Annuler</button>
+        <button type="submit" class="mb-btn-primary" [disabled]="form.invalid || transfert || generation || envoi || nombre > 0">{{ envoi ? 'Enregistrement…' : transfert ? 'Import en cours…' : generation ? 'Rédaction en cours…' : 'Enregistrer' }}</button>
+        <button type="button" class="mb-btn-outline" [disabled]="envoi || transfert" (click)="formulaire = undefined">Annuler</button>
       </div>
     </form>
   } @else {
+    <nav class="onglets" aria-label="Gestion des prestations">
+      <button type="button" [attr.aria-pressed]="!bilanOuvert" (click)="bilanOuvert=false">Mes activités ({{ offres.length }})</button>
+      <button type="button" [attr.aria-pressed]="bilanOuvert" (click)="bilanOuvert=true">Statistiques</button>
+    </nav>
+    @if (bilanOuvert) {
+      <app-statistiques-prestations [offres]="offres" />
+    } @else {
     @let chiffres = stats;
     <div class="stats">
       <div class="panel"><strong>{{ chiffres.nombre }}</strong> Réservations à venir</div>
@@ -81,10 +250,23 @@
       </div>
       <div class="panel"><strong>{{ chiffres.annulations }}</strong> Annulations au total</div>
     </div>
-    @for (o of offres; track o.prestation.id) {
+    @if (offres.length) {
+      <div class="barre-offres">
+        <input aria-label="Rechercher une activité" type="search" placeholder="Rechercher une activité…" [(ngModel)]="rechercheOffre" />
+        <select aria-label="Filtrer mes activités" [(ngModel)]="filtreOffre">
+          <option value="">Toutes les activités</option><option value="ouvert">Ouvertes</option>
+          <option value="ferme">Fermées</option><option value="alerte">Alertes météo</option>
+        </select>
+      </div>
+    }
+    @for (o of offresVisibles; track o.prestation.id) {
       @let p = o.prestation;
-      <article class="panel">
-        <div class="ligne"><h2>{{ p.titre }}</h2><strong [class]="p.active ? 'ouvert' : 'suspendu'">{{ p.active ? 'Active' : 'Suspendue' }}</strong></div>
+      <article class="panel offre">
+        <div class="ligne"><app-photo-prestation class="vignette" [url]="p.infos?.photos?.[0]" [titre]="p.titre" [categorie]="p.categorie" /><h2>{{ p.titre }}</h2><strong [class]="p.active ? 'ouvert' : 'suspendu'">{{ p.motifSuspension ? 'Suspendue par l’administration' : p.active ? 'Ouverte' : 'Fermée' }}</strong></div>
+        @for (date of p.alertesMeteo; track date) {
+          <p class="alerte" role="status">Alerte météo de l’administration · {{ libelleHoraire(date) }}. Vérifiez les conditions et contactez les inscrits si nécessaire. Les réservations restent valables.</p>
+        }
+        @if (p.motifSuspension) { <p class="alerte">Suspension administrative · {{ p.motifSuspension }}</p> }
         <p>{{ prix(p.prix) }} par personne · {{ p.capaciteMax }} places par créneau</p>
         @for (c of p.creneaux; track c.date) {
           <div class="ligne">
@@ -97,16 +279,18 @@
           @for (r of o.reservations; track $index) {
             <div class="ligne participant">
               <strong>{{ r.nomVoyageur || 'Voyageur' }} · {{ r.nombrePlaces }} place{{ r.nombrePlaces > 1 ? 's' : '' }}</strong>
+              @if (r.invites.length) { <p>Invités · {{ r.invites.join(', ') }}</p> }
               @if (r.participants.length) { <p>Participants · {{ r.participants.join(', ') }}</p> }
               <span>{{ r.creneau | date:'dd MMM yyyy à HH:mm' }}</span>
               <span>{{ prix(r.prixTotal) }}</span>
+
               <app-status-badge [status]="r.statut === 'CONFIRMEE' && r.terminee ? 'TERMINEE' : r.statut" />
             </div>
           } @empty { <p>Aucune réservation reçue.</p> }
         </details>
         <div class="actions">
           <button class="mb-btn-primary" [disabled]="envoi" (click)="ouvrir(o)">Modifier</button>
-          <button class="mb-btn-outline" [disabled]="envoi" (click)="basculer(p)">{{ p.active ? 'Suspendre' : 'Réactiver' }}</button>
+          <button class="mb-btn-outline" [disabled]="envoi || !!p.motifSuspension" (click)="basculer(p)">{{ p.active ? 'Fermer les réservations' : 'Rouvrir les réservations' }}</button>
           @if (!o.reservations.length) {
             <button class="mb-btn-danger" [disabled]="envoi" (click)="supprimer = p.id">Supprimer</button>
           }
@@ -120,8 +304,15 @@
             </div>
           </div>
         }
-        @if (o.reservations.length) { <small>La suspension empêche les nouvelles réservations. Les inscriptions existantes restent valables.</small> }
+        @if (o.reservations.length) { <small>Fermer les réservations conserve les inscriptions existantes.</small> }
       </article>
-    } @empty { <app-empty-state title="Votre première activité" message="Créez une prestation et choisissez les horaires auxquels accueillir vos voyageurs." /> }
+    } @empty {
+      @if (offres.length) {
+        <app-empty-state title="Aucune activité pour ces filtres" message="Essayez un autre titre ou affichez toutes les activités." actionLabel="Tout afficher" (action)="rechercheOffre=''; filtreOffre=''" />
+      } @else {
+        <app-empty-state title="Votre première activité" message="Créez une prestation et choisissez les horaires auxquels accueillir vos voyageurs." />
+      }
+    }
+    }
   }
 </section>

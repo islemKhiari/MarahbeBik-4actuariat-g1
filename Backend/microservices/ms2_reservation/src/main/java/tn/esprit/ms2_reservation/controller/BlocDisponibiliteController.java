@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.esprit.ms2_reservation.dto.BlocRequest;
 import tn.esprit.ms2_reservation.dto.BlocResponse;
 import tn.esprit.ms2_reservation.dto.DisponibiliteResponse;
+import tn.esprit.ms2_reservation.dto.JourCalendrierResponse;
 import tn.esprit.ms2_reservation.service.BlocDisponibiliteService;
 
 import java.time.LocalDate;
@@ -56,6 +57,23 @@ public class BlocDisponibiliteController {
             @Parameter(description = "Date de départ (AAAA-MM-JJ)", example = "2027-01-13")
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDepart) {
         return blocService.verifierDisponibilite(chambreId, dateArrivee, dateDepart);
+    }
+
+    @Operation(summary = "Calendrier journalier d'une chambre",
+            description = "Retourne l'état de chaque jour de la période [debut, fin[ : LIBRE, RESERVE (avec l'id de la réservation) ou BLOQUE (blocage manuel de l'hôte)")
+    @ApiResponse(responseCode = "200",
+            description = "Liste des jours avec leur statut récupérée")
+    @ApiResponse(responseCode = "400",
+            description = "Paramètre manquant ou dateFin non postérieure à dateDebut")
+    @GetMapping("/calendrier")
+    public List<JourCalendrierResponse> calendrier(
+            @Parameter(description = "Identifiant de la chambre (MS1)", example = "1")
+            @RequestParam Long chambreId,
+            @Parameter(description = "Premier jour de la période (AAAA-MM-JJ)", example = "2027-01-01")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+            @Parameter(description = "Jour de fin exclu (AAAA-MM-JJ)", example = "2027-02-01")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+        return blocService.calendrier(chambreId, debut, fin);
     }
 
     @Operation(summary = "Créer un blocage manuel",
