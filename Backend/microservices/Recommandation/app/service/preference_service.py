@@ -31,8 +31,10 @@ class PreferenceService:
         return result
     def delete(self, identifiant):
         entity = self._get(identifiant)
-        if self.recommandations.exists_by_preference_id(identifiant):
-            raise ConflictException("Impossible de supprimer une preference ayant des recommandations")
+        # Cascade : supprimer les recommandations liees avant la preference
+        # (la cle etrangere est en ON DELETE RESTRICT)
+        for reco in self.recommandations.find_by_preference_id(identifiant):
+            self.recommandations.delete(reco)
         self.repository.delete(entity)
         self.db.commit()
     def _get(self, identifiant):
