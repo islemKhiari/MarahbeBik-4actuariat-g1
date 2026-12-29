@@ -32,6 +32,21 @@ export interface AvisResponseDTO {
   dateReponse: string | null;
 }
 
+export interface AvisStatistiquesDTO {
+  produitId: number;
+  nombreAvis: number;
+  moyenne: number;
+  repartitionNotes: Record<string, number>;
+}
+
+export interface AvisTendanceDTO {
+  date: string;
+  nombreAvis: number;
+  moyenne: number;
+}
+
+export type PeriodeTendanceAvis = '7j' | '30j' | '90j';
+
 export interface AvisDetailResponseDTO {
   avis: AvisResponseDTO;
   maison: MaisonResponse | null;

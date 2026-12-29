@@ -131,6 +131,8 @@ Le premier démarrage télécharge les images (`mysql`, `postgres`, `rabbitmq`, 
 | Swagger MS4 | http://localhost:8085/swagger-ui.html |
 | API Docs MS5 | http://localhost:8086/docs |
 
+MS4 expose également `GET /api/avis/statistiques?produitId={maisonId}` (nombre, moyenne et répartition des notes des avis publiés) et `GET /api/avis/tendances?periode=30j&produitId={maisonId}` (tendance quotidienne; période `7j`, `30j` ou `90j`, `produitId` facultatif). Ces routes exigent un JWT ayant le rôle `VOYAGEUR`, `HOTE` ou `ADMIN`. Les statistiques sont affichées dans l’écran Angular **Propriétaire → Avis sur mes biens**.
+
 ### Architecture des conteneurs
 
 ```text

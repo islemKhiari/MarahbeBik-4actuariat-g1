@@ -6,7 +6,10 @@ import {
   AvisDetailResponseDTO,
   AvisRequestDTO,
   AvisResponseDTO,
+  AvisStatistiquesDTO,
+  AvisTendanceDTO,
   AvisUpdateDTO,
+  PeriodeTendanceAvis,
   ReponseRequestDTO,
   ReservationEligibleDTO,
   SignalementRequestDTO,
@@ -28,6 +31,20 @@ export class AvisService {
 
   getMoyenneMaison(maisonId: number): Observable<number> {
     return this.http.get<number>(`${this.baseUrl}/avis/maison/${maisonId}/moyenne`);
+  }
+
+  getStatistiques(maisonId: number): Observable<AvisStatistiquesDTO> {
+    const params = new HttpParams().set('produitId', maisonId);
+    return this.http.get<AvisStatistiquesDTO>(`${this.baseUrl}/avis/statistiques`, { params });
+  }
+
+  getTendances(
+    periode: PeriodeTendanceAvis,
+    maisonId?: number
+  ): Observable<AvisTendanceDTO[]> {
+    let params = new HttpParams().set('periode', periode);
+    if (maisonId !== undefined) params = params.set('produitId', maisonId);
+    return this.http.get<AvisTendanceDTO[]>(`${this.baseUrl}/avis/tendances`, { params });
   }
 
   listerAvisParVoyageur(voyageurId: string): Observable<AvisResponseDTO[]> {

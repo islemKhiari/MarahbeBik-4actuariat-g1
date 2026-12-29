@@ -37,6 +37,101 @@
   <span>{{ error() }}</span>
 </div>
 
+<section class="bo-card mb-4 avis-stats-card">
+  <div class="bo-card__head avis-stats-head">
+    <div>
+      <h2>Statistiques des avis</h2>
+      <p class="bo-cell-sub mb-0">Analysez les notes publiées et leur évolution par hébergement.</p>
+    </div>
+    <div class="avis-stats-filters">
+      <label>
+        <span>Hébergement</span>
+        <select
+          class="bo-select"
+          [ngModel]="selectedMaisonId()"
+          (ngModelChange)="selectionnerMaison($event)"
+          name="statMaisonId"
+          aria-label="Choisir un hébergement pour les statistiques"
+        >
+          <option [ngValue]="null" *ngIf="maisonsMap().size === 0">Aucun hébergement</option>
+          <option *ngFor="let maison of maisonsMap().values()" [ngValue]="maison.id">
+            {{ maison.nom }}
+          </option>
+        </select>
+      </label>
+      <label>
+        <span>Période</span>
+        <select
+          class="bo-select"
+          [ngModel]="selectedPeriode()"
+          (ngModelChange)="selectionnerPeriode($event)"
+          name="statPeriode"
+          aria-label="Choisir la période des tendances"
+        >
+          <option value="7j">7 derniers jours</option>
+          <option value="30j">30 derniers jours</option>
+          <option value="90j">90 derniers jours</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="bo-alert bo-alert--danger m-3" *ngIf="statsError()">{{ statsError() }}</div>
+  <div class="bo-loading p-4" *ngIf="statsLoading()">
+    <div class="bo-spinner"></div>
+    <span>Chargement des statistiques…</span>
+  </div>
+
+  <div class="avis-stats-content" *ngIf="!statsLoading() && statistiques() as stats">
+    <div class="avis-stats-summary">
+      <div class="avis-stats-metric">
+        <span>Avis publiés</span>
+        <strong>{{ stats.nombreAvis }}</strong>
+      </div>
+      <div class="avis-stats-metric">
+        <span>Note moyenne</span>
+        <strong>{{ formatMoyenne(stats.moyenne) }} <small>/ 5</small></strong>
+      </div>
+    </div>
+
+    <div class="avis-stats-grid">
+      <section class="avis-stats-section" aria-labelledby="repartition-title">
+        <h3 id="repartition-title">Répartition des notes</h3>
+        <div class="avis-rating-row" *ngFor="let note of [5, 4, 3, 2, 1]">
+          <span>{{ note }} ★</span>
+          <div class="avis-rating-track"><div class="avis-rating-fill" [style.width]="largeurBarreNote(note)"></div></div>
+          <strong>{{ nombreParNote(note) }}</strong>
+        </div>
+      </section>
+
+      <section class="avis-stats-section" aria-labelledby="tendances-title">
+        <h3 id="tendances-title">Évolution quotidienne</h3>
+        <div
+          class="avis-trend-chart"
+          role="img"
+          [attr.aria-label]="'Nombre quotidien d’avis sur ' + tendances().length + ' jours'"
+        >
+          <div
+            class="avis-trend-column"
+            *ngFor="let tendance of tendances()"
+            [title]="(tendance.date | date: 'dd/MM') + ' : ' + tendance.nombreAvis + ' avis, moyenne ' + formatMoyenne(tendance.moyenne) + '/5'"
+          >
+            <span class="avis-trend-bar" [style.height]="hauteurBarreTendance(tendance)"></span>
+          </div>
+        </div>
+        <div class="avis-trend-axis" *ngIf="tendances().length">
+          <span>{{ tendances()[0].date | date: 'dd/MM' }}</span>
+          <span>Avis par jour</span>
+          <span>{{ tendances()[tendances().length - 1].date | date: 'dd/MM' }}</span>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="p-4 bo-cell-sub" *ngIf="!statsLoading() && !statistiques() && !statsError()">
+    Sélectionnez un hébergement pour afficher ses statistiques.
+  </div>
+</section>
+
 <div class="bo-card">
   <div class="bo-toolbar">
     <input
