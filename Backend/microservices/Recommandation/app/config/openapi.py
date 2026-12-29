@@ -51,6 +51,18 @@ def configure_openapi(app: FastAPI):
                     }
                 ]
 
+        # Authentification JWT : meme convention bearerAuth
+        # que les microservices Spring (MS1 a MS4).
+        schema.setdefault("components", {})["securitySchemes"] = {
+            "bearerAuth": {
+                "type": "http",
+                "name": "bearerAuth",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            }
+        }
+        schema["security"] = [{"bearerAuth": []}]
+
         # La validation est convertie en HTTP 400
         # par le GlobalExceptionHandler.
         for path in schema.get("paths", {}).values():

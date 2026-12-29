@@ -2,6 +2,7 @@ package tn.esprit.ms2_reservation.config;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -12,8 +13,6 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import io.swagger.v3.oas.models.security.OAuthFlow;
-import io.swagger.v3.oas.models.security.OAuthFlows;
 import java.util.List;
 
 @Configuration
@@ -23,13 +22,12 @@ public class OpenApiConfig {
     public OpenAPI reservationOpenApi(
             @Value("${server.port:8095}") String port) {
 
-        final String securitySchemeName = "keycloak";
-
         return new OpenAPI()
                 .info(new Info()
                         .title("Réservation Microservice API")
                         .version("1.0.0")
-                        .description("REST API pour gérer les réservations de séjour."))
+                        .description("REST API pour gérer les réservations de séjour.")
+                        .contact(new Contact().name("Equipe MarahbeBik")))
                 .servers(List.of(
                         new Server()
                                 .url("http://localhost:8089")
@@ -38,23 +36,15 @@ public class OpenApiConfig {
                                 .url("http://localhost:" + port)
                                 .description("Local")
                 ))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new Components()
-                        .addSecuritySchemes(securitySchemeName,
+                        .addSecuritySchemes(
+                                "bearerAuth",
                                 new SecurityScheme()
-                                        .type(SecurityScheme.Type.OAUTH2)
-                                        .flows(new OAuthFlows()
-                                                .authorizationCode(new OAuthFlow()
-                                                        .authorizationUrl(
-                                                                "http://localhost:8099/realms/MarhbaBiik/protocol/openid-connect/auth"
-                                                        )
-                                                        .tokenUrl(
-                                                                "http://localhost:8099/realms/MarhbaBiik/protocol/openid-connect/token"
-                                                        )
-                                                )
-                                        )
-                        ))
-                .addSecurityItem(new SecurityRequirement()
-                        .addList(securitySchemeName));
+                                        .name("bearerAuth")
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")));
     }
     @Bean
     public OpenApiCustomizer erreurCustomizer() {
