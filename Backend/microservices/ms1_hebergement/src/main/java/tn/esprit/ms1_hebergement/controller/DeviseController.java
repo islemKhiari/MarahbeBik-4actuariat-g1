@@ -2,6 +2,7 @@ package tn.esprit.ms1_hebergement.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,14 @@ public class DeviseController {
 
     @Operation(summary = "Convertir le prix d'une chambre",
             description = "Prix par nuit converti du dinar vers EUR, USD ou GBP (indicatif)")
+    @ApiResponse(responseCode = "200",
+            description = "Prix converti")
+    @ApiResponse(responseCode = "400",
+            description = "Devise non gérée (EUR, USD ou GBP)")
+    @ApiResponse(responseCode = "404",
+            description = "Chambre introuvable")
+    @ApiResponse(responseCode = "503",
+            description = "Service de change indisponible")
     @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/prix")
     public PrixConvertiResponse prix(

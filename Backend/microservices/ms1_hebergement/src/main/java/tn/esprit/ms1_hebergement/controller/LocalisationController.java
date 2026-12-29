@@ -1,6 +1,7 @@
 package tn.esprit.ms1_hebergement.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,12 @@ public class LocalisationController {
 
     @Operation(summary = "Localiser la ville d'une maison",
             description = "Latitude et longitude du centre de la ville")
+    @ApiResponse(responseCode = "200",
+            description = "Position trouvée")
+    @ApiResponse(responseCode = "404",
+            description = "Maison ou ville introuvable")
+    @ApiResponse(responseCode = "503",
+            description = "Service de localisation indisponible")
     @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/localisation")
     public LocalisationResponse localiser(@PathVariable Long id) {

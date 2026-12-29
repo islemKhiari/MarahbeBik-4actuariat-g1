@@ -2,6 +2,7 @@ package tn.esprit.ms1_hebergement.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,14 @@ public class MeteoController {
     private final MeteoService meteoService;
 
     @Operation(summary = "Prévisions météo pour une maison")
+    @ApiResponse(responseCode = "200",
+            description = "Prévisions récupérées")
+    @ApiResponse(responseCode = "400",
+            description = "Nombre de jours invalide (1 à 16)")
+    @ApiResponse(responseCode = "404",
+            description = "Maison ou ville introuvable")
+    @ApiResponse(responseCode = "503",
+            description = "Service météo indisponible")
     @PreAuthorize("hasAnyRole('VOYAGEUR','HOTE','ADMIN')")
     @GetMapping("/meteo")
     public MeteoResponse meteo(
