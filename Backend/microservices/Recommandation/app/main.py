@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 from app.config.settings import Settings
 from app.config.database import Base, create_database
 from app.config.eureka_client import EurekaClient
@@ -39,6 +40,7 @@ def create_app(settings=None):
             engine.dispose()
     app = FastAPI(title="Recommandation Microservice API", version="1.0.0",
                   description="CRUD des preferences et recommandations (MS5).", lifespan=lifespan)
+    Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
     app.state.eureka = eureka
     register_handlers(app)
     configure_openapi(app)

@@ -80,6 +80,7 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/actuator/health",
                                 "/actuator/health/**",
+                                "/actuator/prometheus",
                                 "/ms1/v3/api-docs/**",
                                 "/ms2/v3/api-docs/**",
                                 "/ms3/v3/api-docs/**",

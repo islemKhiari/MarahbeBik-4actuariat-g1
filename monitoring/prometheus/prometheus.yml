@@ -2,7 +2,32 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
+  - job_name: ms1-hebergement
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ms1-hebergement:8082"]
+
+  - job_name: ms2-reservation
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ms2-reservation:8084"]
+
+  - job_name: ms3-prestations
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ms3-prestations:8083"]
+
   - job_name: ms4-avis
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["ms4-avis:8085"]
+
+  - job_name: ms5-recommandation
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ms5-recommandation:8086"]
+
+  - job_name: gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8089"]
