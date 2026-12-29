@@ -35,7 +35,7 @@ services:
       - pg-data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "5432:5432"
+      - "5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -172,8 +172,10 @@ services:
   ms5-recommandation:
     build: ./Backend/microservices/Recommandation
     image: mo3tazzz/ms5-recommandation:1.0
-    ports:
-      - "8086:8086"
+    # Pas de ports publies : MS5 n'est accessible que via la gateway (JWT requis).
+    # Le port 8086 reste interne au reseau Docker.
+    expose:
+      - "8086"
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:admin@postgres:5432/recommandation_db
       EUREKA_ENABLED: "true"
@@ -186,6 +188,8 @@ services:
       RABBITMQ_PASSWORD: guest
       MS1_URL: http://ms1-hebergement:8082
       MS4_URL: http://ms4-avis:8085
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
     depends_on:
       eureka:
         condition: service_healthy

@@ -10,3 +10,9 @@ desktop.ini
 # IntelliJ IDEA
 .idea/
 **/.idea/
+
+# Secrets locaux (clés API, mots de passe)
+.env
+**/.env
+!.env.example
+!**/.env.example

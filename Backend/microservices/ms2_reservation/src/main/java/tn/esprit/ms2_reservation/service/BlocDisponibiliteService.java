@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.ms2_reservation.dto.BlocRequest;
 import tn.esprit.ms2_reservation.dto.BlocResponse;
 import tn.esprit.ms2_reservation.dto.DisponibiliteResponse;
+import tn.esprit.ms2_reservation.dto.JourCalendrierResponse;
 import tn.esprit.ms2_reservation.entity.BlocDisponibilite;
 import tn.esprit.ms2_reservation.exception.RequeteInvalideException;
 import tn.esprit.ms2_reservation.exception.RessourceIntrouvableException;
@@ -13,6 +14,7 @@ import tn.esprit.ms2_reservation.mapper.Mapper;
 import tn.esprit.ms2_reservation.repository.BlocDisponibiliteRepository;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -59,6 +61,33 @@ public class BlocDisponibiliteService {
                     + bloc.getIdentifiantReservation() + " : annulez la réservation");
         }
         blocRepository.delete(bloc);
+    }
+
+    // Calendrier journalier d'une chambre sur [debut, fin[ : chaque jour est LIBRE, RESERVE ou BLOQUE
+    @Transactional(readOnly = true)
+    public List<JourCalendrierResponse> calendrier(Long chambreId, LocalDate debut, LocalDate fin) {
+        verifierPeriode(debut, fin);
+        List<BlocDisponibilite> blocs = blocRepository
+                .findByIdentifiantChambreOrderByDateDebut(chambreId).stream()
+                .filter(b -> b.getDateDebut().isBefore(fin) && b.getDateFin().isAfter(debut))
+                .toList();
+        List<JourCalendrierResponse> jours = new ArrayList<>();
+        for (LocalDate jour = debut; jour.isBefore(fin); jour = jour.plusDays(1)) {
+            final LocalDate jourCourant = jour;
+            BlocDisponibilite bloc = blocs.stream()
+                    .filter(b -> !jourCourant.isBefore(b.getDateDebut()) && jourCourant.isBefore(b.getDateFin()))
+                    .findFirst()
+                    .orElse(null);
+            if (bloc == null) {
+                jours.add(new JourCalendrierResponse(jour, "LIBRE", null, null));
+            } else if (BlocDisponibilite.MOTIF_RESERVATION.equals(bloc.getMotif())) {
+                jours.add(new JourCalendrierResponse(jour, "RESERVE",
+                        bloc.getIdentifiantReservation(), bloc.getMotif()));
+            } else {
+                jours.add(new JourCalendrierResponse(jour, "BLOQUE", null, bloc.getMotif()));
+            }
+        }
+        return jours;
     }
 
     public boolean estDisponible(Long chambreId, LocalDate arrivee, LocalDate depart) {
